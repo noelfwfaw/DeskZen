@@ -25,7 +25,7 @@ namespace DeskZen.Ui
         public IconsPage()
         {
             HeaderTitle = "桌面图标";
-            HeaderSub = "保存或还原图标位置，一键网格整理，保持桌面秩序";
+            HeaderSub = "备份图标位置，或按网格和文件类型重新排列";
 
             actionsCard = new Card();
             actionsCard.Title = "布局操作";
@@ -34,7 +34,7 @@ namespace DeskZen.Ui
 
             listCard = new Card();
             listCard.Title = "当前桌面图标";
-            listCard.Subtitle = "读取自资源管理器，位置实时同步";
+            listCard.Subtitle = "点击刷新可重新读取布局";
             Controls.Add(listCard);
 
             btnSave = MakeButton("保存当前布局", Glyph.Save, BtnKind.Primary, delegate
@@ -78,7 +78,7 @@ namespace DeskZen.Ui
 
             autoArrange = OnCard(new CheckX());
             autoArrange.Label = "启用系统自动排列";
-            autoArrange.CheckedChanged += delegate
+            autoArrange.Click += delegate
             {
                 IntPtr view = DesktopIcons.GetListView();
                 if (view == IntPtr.Zero)
@@ -92,7 +92,7 @@ namespace DeskZen.Ui
 
             snapGrid = OnCard(new CheckX());
             snapGrid.Label = "图标对齐到网格";
-            snapGrid.CheckedChanged += delegate
+            snapGrid.Click += delegate
             {
                 IntPtr view = DesktopIcons.GetListView();
                 if (view == IntPtr.Zero)
@@ -145,7 +145,8 @@ namespace DeskZen.Ui
             autoArrange.Checked = auto;
             snapGrid.Checked = snap;
             string saved = DesktopIcons.HasLayout ? Theme.Time(DesktopIcons.LayoutTime) : "尚未保存";
-            status.Text = "检测到 " + list.Count + " 个图标 · 自动排列：" + (auto ? "开" : "关") + " · 已保存布局：" + saved;
+            btnRestore.Enabled = DesktopIcons.HasLayout;
+            status.Text = list.Count + " 个图标  ·  布局备份 " + saved;
         }
 
         private void PaintIcon(Graphics g, Rectangle bounds, IconInfo icon, int index, bool hover)

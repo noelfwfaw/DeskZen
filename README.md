@@ -1,43 +1,50 @@
 # DeskZen 桌面管家
 
-轻量级 Windows 桌面分区管理器。分区直接停在桌面上，而不是藏在某个程序的设置页里。
+在 Windows 桌面上用分区归组图标，保留文件原有位置。需要把文件移进文件夹时，先预览每个文件的去向，再确认整理。
 
-原生 WinForms 单文件，无第三方依赖、无捆绑、无后台冗余进程：常驻私有内存约 40 MB，CPU 接近 0%。
+**[下载 DeskZen.exe](https://github.com/noelfwfaw/DeskZen/releases/latest/download/DeskZen.exe)**　·　[版本说明](https://github.com/noelfwfaw/DeskZen/releases/latest)　·　[从源码构建](#从源码构建)
 
-> Windows 10 / 11 · .NET Framework 4.8（系统自带）· 单文件约 184 KB
+Windows 10 / 11 · .NET Framework 4.8 · 原生 WinForms · 单文件约 186 KB · 免安装，无第三方依赖
 
-## 下载
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark-dashboard.png">
+  <img src="assets/screenshots/light-dashboard.png" alt="DeskZen 桌面概览，展示待整理文件、最近整理记录与快捷操作" width="100%">
+</picture>
 
-从 [Releases](https://github.com/noelfwfaw/DeskZen/releases/latest) 下载 `DeskZen.exe`，双击即用，免安装。
+[查看深色界面](assets/screenshots/dark-dashboard.png) · [查看浅色界面](assets/screenshots/light-dashboard.png) · 截图中的文件和整理记录均为示例。
 
-## 特性
+## 桌面分区
 
-### 桌面分区
+<table>
+  <tr>
+    <td width="42%"><img src="assets/screenshots/fence.png" alt="桌面文件分区，包含文档、图片和快捷方式" width="100%"></td>
+    <td>
+      <b>把常用文件留在手边</b>
+      <p>右键托盘图标新建分区。拖动标题栏调整位置，拖动边缘调整大小，双击标题栏折叠或展开。</p>
+      <p>双击桌面空白处可隐藏或显示所有分区，系统图标保持原状。按 <kbd>Win</kbd> + <kbd>D</kbd> 返回桌面后，分区会自动贴回桌面。</p>
+      <p>在「外观」中选择分区色调、圆角和毛玻璃效果，或将不透明度调到 60% 至 100%。</p>
+    </td>
+  </tr>
+</table>
 
-- 无边框分区贴在桌面层，标题栏可拖动、可伸缩、可折叠
-- 双击桌面空白处，一键显示 / 隐藏所有分区（不动系统图标）
-- `Win + D` 之后自动贴回桌面；其它应用获得焦点时自动下沉，不遮挡工作窗口
-- 5 种色调 × 透明度拉条 60–100% × 亚克力毛玻璃 × 圆角三档
+## 整理与个性化
 
-### 整理与检索
+| 智能归类 | 外观设置 |
+| :--- | :--- |
+| [![按类型和创建月份预览文件去向](assets/screenshots/dark-organize.png)](assets/screenshots/dark-organize.png) | [![浅色控制中心与分区样式预览](assets/screenshots/light-appearance.png)](assets/screenshots/light-appearance.png) |
+| 按类型、创建月份或最近修改时间组合规则。确认后移动文件，可撤销最近一批。 | 深浅主题、6 种强调色和 5 种分区色调，调整时即时预览。 |
 
-- **智能归类**：按文件类型 / 创建时间 / 使用频率自动整理桌面，支持整批撤销
-- **桌面图标**：一键整理与还原图标布局，可隐藏系统桌面图标
-- **文件搜索**：本地索引，秒级检索
-- **重复文件清理**：按文件内容比对，可选择保留策略
-- **壁纸轮换**、**应用快捷启动**、**快捷访问**
+- **文件搜索**　在控制中心按 `Ctrl + K`，输入文件名或路径。用 ↑ ↓ 选择结果，按 `Enter` 打开，按 `Esc` 清空。
+- **重复文件**　按内容比对文件，选择要保留的副本，确认后将其余文件移入回收站。
+- **桌面图标**　保存或还原图标布局，按网格或类型排列，也可以隐藏系统图标。
+- **快捷访问与应用启动**　固定常用文件夹和程序，双击打开。
+- **壁纸轮换**　选择本地图片目录，按设定间隔顺序或随机切换。
 
-### 外观
+## 启动与退出
 
-- 深色 / 浅色主题，6 种强调色（星蓝、紫罗兰、青碧、琥珀、玫瑰、苔绿）
-- 控制中心与桌面分区共用一套配色，切换即时生效
+下载后双击 `DeskZen.exe` 即可运行。关闭控制中心后，分区继续显示。双击托盘图标或再次运行程序可打开控制中心。
 
-## 使用
-
-- 启动后常驻托盘，双击托盘图标打开控制中心
-- 托盘菜单：隐藏所有分区 / 隐藏系统桌面图标 / 新建分区 / 打开控制中心 / 开机自动启动 / 退出
-- 退出：托盘菜单「退出 DeskZen」，或执行 `DeskZen.exe --exit`
-- 单实例：再次运行 exe 只会唤起已运行的实例并弹出控制中心
+右键托盘图标可以设置开机启动。升级前，请先在托盘菜单选择「退出 DeskZen」或运行 `DeskZen.exe --exit`，再替换原程序。
 
 ## 从源码构建
 
@@ -71,14 +78,28 @@ $src  = Get-ChildItem "$root\src" -Recurse -Filter *.cs |
 # 结果：17 通过 / 0 失败
 ```
 
+## 界面自检
+
+沿用上面的 `$root`、`$csc` 和 `$src`，检查 11 个页面在最小窗口、深浅主题及 100%、125%、150% 缩放下的控件边界与重叠情况。自检不启动桌面外壳。
+
+```powershell
+& $csc /nologo /codepage:65001 /target:exe /out:"$root\bin\UiTest.exe" `
+    /r:System.dll /r:System.Core.dll /r:System.Drawing.dll `
+    /r:System.Windows.Forms.dll /r:System.Runtime.Serialization.dll `
+    "$root\tests\UiTest.cs" @src
+& "$root\bin\UiTest.exe"
+```
+
 ## 性能
+
+以下为 v1.0.0 的历史测试数据，实际占用随桌面文件数量和系统环境变化。
 
 | 指标 | 实测 |
 | --- | --- |
 | 启动到可见 | 约 440 ms |
 | 常驻私有内存 | 约 40 MB |
 | CPU 占用 | 接近 0% |
-| 单文件体积 | 188,416 字节（约 184 KB） |
+| 单文件体积 | 约 184 KB |
 | 源码构建耗时 | 约 260 ms |
 
 ## 数据与配置
@@ -100,8 +121,8 @@ $src  = Get-ChildItem "$root\src" -Recurse -Filter *.cs |
 src/Core       配置与状态、桌面扫描、归类与撤销、图标布局、搜索索引、去重、壁纸
 src/Desktop    桌面分区窗口、分区层级管理、托盘外壳与单实例
 src/Ui         主题配色、自绘控件、控制中心页面
-tests          核心逻辑自检
-assets         应用图标
+tests          核心逻辑与界面布局自检
+assets         应用图标与界面截图
 build.ps1      构建脚本（调用系统自带 csc.exe）
 ```
 

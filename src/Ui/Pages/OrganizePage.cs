@@ -30,35 +30,34 @@ namespace DeskZen.Ui
         public OrganizePage()
         {
             HeaderTitle = "智能归类";
-            HeaderSub = "按文件类型、创建时间与活跃度自动收纳桌面文件，支持完整撤销";
+            HeaderSub = "选择整理规则，确认文件去向后再开始整理";
 
             rulesCard = new Card();
             rulesCard.Title = "整理规则";
-            rulesCard.Subtitle = "自由组合三个维度，生成清晰的目录结构";
+            rulesCard.Subtitle = "可多选，未勾选时默认按文件类型归档";
             Controls.Add(rulesCard);
 
             previewCard = new Card();
             previewCard.Title = "整理预览";
-            previewCard.Subtitle = "执行前先确认将要移动的文件";
             Controls.Add(previewCard);
 
             dimType = OnCard(new CheckX());
-            dimType.Label = "按文件类型归档（图片 / 文档 / 视频 …）";
+            dimType.Label = "按文件类型（图片、文档、视频等）";
             dimType.Width = Theme.S(280);
             rulesCard.Controls.Add(dimType);
-            dimType.CheckedChanged += delegate { ApplyRules(); };
+            dimType.Click += delegate { ApplyRules(); };
 
             dimDate = OnCard(new CheckX());
             dimDate.Label = "按创建时间分月归档";
             dimDate.Width = Theme.S(280);
             rulesCard.Controls.Add(dimDate);
-            dimDate.CheckedChanged += delegate { ApplyRules(); };
+            dimDate.Click += delegate { ApplyRules(); };
 
             dimUsage = OnCard(new CheckX());
-            dimUsage.Label = "按活跃度分组（近 7 天 / 30 天 / 更久）";
+            dimUsage.Label = "按修改时间（近 7 天、30 天或更早）";
             dimUsage.Width = Theme.S(280);
             rulesCard.Controls.Add(dimUsage);
-            dimUsage.CheckedChanged += delegate { ApplyRules(); };
+            dimUsage.Click += delegate { ApplyRules(); };
 
             targetLabel = Caption("整理目标目录", 8f, Theme.Muted);
             rulesCard.Controls.Add(targetLabel);
@@ -68,16 +67,16 @@ namespace DeskZen.Ui
             rulesCard.Controls.Add(targetField);
 
             includeShortcuts = OnCard(new CheckX());
-            includeShortcuts.Label = "同时整理桌面快捷方式（.lnk）";
+            includeShortcuts.Label = "包含快捷方式（.lnk、.url）";
             rulesCard.Controls.Add(includeShortcuts);
-            includeShortcuts.CheckedChanged += delegate
+            includeShortcuts.Click += delegate
             {
                 App.Config.IncludeShortcuts = includeShortcuts.Checked;
                 App.Save();
                 BuildPreview();
             };
 
-            hint = Caption("提示：整理只移动桌面根目录下的文件，不会删除任何内容；每次整理都会记录日志，可一键还原。", 7.5f, Theme.Dim);
+            hint = Caption("仅移动桌面根目录中的文件。整理后可按批次撤销。", 7.5f, Theme.Dim);
             rulesCard.Controls.Add(hint);
 
             btnOpenTarget = MakeButton("打开目标目录", Glyph.FolderOpen, BtnKind.Ghost, delegate
@@ -127,6 +126,7 @@ namespace DeskZen.Ui
             preview = new DataList<MoveItem>();
             preview.Framed = false;
             preview.RowHeight = Theme.S(52);
+            preview.EmptyIcon = Glyph.Check;
             preview.EmptyText = "桌面很整洁，没有需要整理的文件";
             preview.PaintRow = PaintItem;
             previewCard.Controls.Add(preview);
@@ -189,6 +189,7 @@ namespace DeskZen.Ui
             }
             summary.Text = "共 " + plan.Count + " 个文件 · " + categories.Count + " 个分类 · " + folders.Count + " 个目标文件夹";
             btnRun.Enabled = plan.Count > 0;
+            btnUndo.Enabled = App.Journal.LatestBatch() != null;
         }
 
         private void Run()
@@ -199,7 +200,7 @@ namespace DeskZen.Ui
                 return;
             }
             string message = "将把 " + plan.Count + " 个文件移动到：" + Environment.NewLine + App.OrganizeRoot
-                + Environment.NewLine + Environment.NewLine + "整理完成后可在本页一键撤销，文件不会丢失。";
+                + Environment.NewLine + Environment.NewLine + "整理完成后可在本页撤销最近一批。";
             if (!DzDialog.Confirm(FindForm(), "确认整理", message, "开始整理", "取消"))
             {
                 return;
@@ -242,9 +243,9 @@ namespace DeskZen.Ui
             Rectangle body = rulesCard.Body;
             int y = body.Y;
             dimType.Bounds = new Rectangle(body.X, y, body.Width, Theme.S(26));
-            y += Theme.S(32);
+            y += Theme.S(38);
             dimDate.Bounds = new Rectangle(body.X, y, body.Width, Theme.S(26));
-            y += Theme.S(32);
+            y += Theme.S(38);
             dimUsage.Bounds = new Rectangle(body.X, y, body.Width, Theme.S(26));
             y += Theme.S(42);
 
@@ -254,7 +255,7 @@ namespace DeskZen.Ui
             y += Theme.S(46);
 
             includeShortcuts.Bounds = new Rectangle(body.X, y, body.Width, Theme.S(24));
-            y += Theme.S(30);
+            y += Theme.S(38);
 
             hint.Bounds = new Rectangle(body.X, y, body.Width, Math.Max(Theme.S(32), body.Bottom - y - Theme.S(84)));
 

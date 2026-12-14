@@ -33,17 +33,17 @@ namespace DeskZen.Ui
             switch (key)
             {
                 case "violet":
-                    return dark ? Color.FromArgb(150, 130, 255) : Color.FromArgb(108, 80, 240);
+                    return dark ? Color.FromArgb(179, 155, 255) : Color.FromArgb(108, 80, 240);
                 case "teal":
-                    return dark ? Color.FromArgb(56, 214, 200) : Color.FromArgb(13, 148, 136);
+                    return dark ? Color.FromArgb(56, 214, 200) : Color.FromArgb(9, 122, 114);
                 case "amber":
-                    return dark ? Color.FromArgb(245, 184, 74) : Color.FromArgb(194, 120, 10);
+                    return dark ? Color.FromArgb(245, 184, 74) : Color.FromArgb(165, 92, 0);
                 case "rose":
-                    return dark ? Color.FromArgb(255, 122, 162) : Color.FromArgb(219, 57, 110);
+                    return dark ? Color.FromArgb(255, 122, 162) : Color.FromArgb(195, 43, 99);
                 case "green":
-                    return dark ? Color.FromArgb(96, 214, 138) : Color.FromArgb(22, 163, 102);
+                    return dark ? Color.FromArgb(96, 214, 138) : Color.FromArgb(15, 126, 77);
                 default:
-                    return dark ? Color.FromArgb(92, 140, 255) : Color.FromArgb(47, 107, 255);
+                    return dark ? Color.FromArgb(134, 169, 255) : Color.FromArgb(54, 99, 222);
             }
         }
 

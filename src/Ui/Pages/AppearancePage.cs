@@ -31,16 +31,16 @@ namespace DeskZen.Ui
         public AppearancePage()
         {
             HeaderTitle = "外观";
-            HeaderSub = "主题、强调色与桌面分区的玻璃质感，全部即时生效";
+            HeaderSub = "更改主题与分区样式，设置即时生效";
 
             themeCard = new Card();
             themeCard.Title = "控制中心主题";
-            themeCard.Subtitle = "配色会同步应用到所有页面与桌面分区";
+            themeCard.Subtitle = "强调色也会用于桌面分区";
             Controls.Add(themeCard);
 
             fenceCard = new Card();
             fenceCard.Title = "桌面分区外观";
-            fenceCard.Subtitle = "色调、透明度、毛玻璃与圆角可自由组合";
+            fenceCard.Subtitle = "色调、不透明度、毛玻璃与圆角可自由组合";
             Controls.Add(fenceCard);
 
             themeLabel = Caption("主题模式", 8f, Theme.Muted);
@@ -97,7 +97,7 @@ namespace DeskZen.Ui
             };
             fenceCard.Controls.Add(tones);
 
-            opacityLabel = Caption("透明度", 8f, Theme.Muted);
+            opacityLabel = Caption("不透明度", 8f, Theme.Muted);
             fenceCard.Controls.Add(opacityLabel);
 
             opacity = OnCard(new SliderX());
@@ -285,41 +285,24 @@ namespace DeskZen.Ui
                 Theme.FillRound(g, frame, Theme.S(10), Theme.Bg);
                 Theme.StrokeRound(g, frame, Theme.S(10), Theme.Border);
 
-                int sidebar = Math.Max(Theme.S(54), frame.Width / 4);
-                Theme.FillRound(g, new Rectangle(frame.X, frame.Y, sidebar, frame.Height), Theme.S(10), Theme.Sidebar);
-                using (SolidBrush cover = new SolidBrush(Theme.Sidebar))
-                {
-                    g.FillRectangle(cover, frame.X + Theme.S(4), frame.Y + Theme.S(10), sidebar - Theme.S(8), frame.Height - Theme.S(20));
-                }
-
-                Theme.FillRound(g, new Rectangle(frame.X + Theme.S(10), frame.Y + Theme.S(12), Theme.S(18), Theme.S(18)), Theme.S(6), Theme.Accent);
-                for (int i = 0; i < 3; i++)
-                {
-                    Rectangle nav = new Rectangle(frame.X + Theme.S(8), frame.Y + Theme.S(42) + i * Theme.S(22), sidebar - Theme.S(16), Theme.S(16));
-                    if (i == 1)
-                    {
-                        Theme.FillRound(g, nav, Theme.S(5), Theme.AccentSoft);
-                    }
-                    Theme.DrawText(g, "菜单项", Theme.F(6.5f), i == 1 ? Theme.Accent : Theme.Muted, nav, ContentAlignment.MiddleCenter);
-                }
-
-                int contentX = frame.X + sidebar + Theme.S(14);
-                int contentWidth = frame.Right - contentX - Theme.S(14);
-                Theme.DrawText(g, "页面标题", Theme.F(8.5f, true), Theme.Text, new Rectangle(contentX, frame.Y + Theme.S(12), contentWidth, Theme.S(18)), ContentAlignment.MiddleLeft);
-                Theme.DrawText(g, "副标题说明文字", Theme.F(6.5f), Theme.Muted, new Rectangle(contentX, frame.Y + Theme.S(30), contentWidth, Theme.S(14)), ContentAlignment.MiddleLeft);
-
-                Rectangle card = new Rectangle(contentX, frame.Y + Theme.S(50), contentWidth, Math.Max(Theme.S(40), frame.Height - Theme.S(66)));
-                Theme.FillRound(g, card, Theme.S(8), Theme.Card);
-                Theme.StrokeRound(g, card, Theme.S(8), Theme.Border);
-                Theme.DrawText(g, "卡片标题", Theme.F(7.5f, true), Theme.Text, new Rectangle(card.X + Theme.S(10), card.Y + Theme.S(8), card.Width - Theme.S(20), Theme.S(14)), ContentAlignment.MiddleLeft);
-
-                int buttonWidth = Math.Max(Theme.S(48), (card.Width - Theme.S(30)) / 2);
-                Rectangle primary = new Rectangle(card.X + Theme.S(10), card.Bottom - Theme.S(28), buttonWidth, Theme.S(18));
-                Rectangle secondary = new Rectangle(primary.Right + Theme.S(8), primary.Y, buttonWidth, Theme.S(18));
-                Theme.FillGradient(g, primary, Theme.S(5), Theme.Accent, Theme.AccentHover, 0f);
-                Theme.StrokeRound(g, secondary, Theme.S(5), Theme.Border);
-                Theme.DrawText(g, "主要操作", Theme.F(6.5f), Color.White, primary, ContentAlignment.MiddleCenter);
-                Theme.DrawText(g, "次要操作", Theme.F(6.5f), Theme.Text, secondary, ContentAlignment.MiddleCenter);
+                int x = Theme.S(16);
+                int w = Width - x * 2;
+                Theme.DrawText(g, "桌面概览", Theme.F(12f, true), Theme.Text,
+                    new Rectangle(x, Theme.S(12), w, Theme.S(26)), ContentAlignment.MiddleLeft);
+                Rectangle banner = new Rectangle(x, Theme.S(48), w, Height - Theme.S(124));
+                if (banner.Height < Theme.S(48)) return;
+                GraphicsState state = g.Save();
+                using (GraphicsPath path = Theme.Round(banner, Theme.S(10))) g.SetClip(path);
+                g.TranslateTransform(banner.X, banner.Y);
+                OverviewBanner.DrawLandscape(g, w, banner.Height, Theme.Mix(Theme.Card, Theme.Accent, 0.14f));
+                g.Restore(state);
+                Rectangle action = new Rectangle(x, banner.Bottom + Theme.S(14), Theme.S(100), Theme.S(36));
+                Theme.FillRound(g, action, Theme.S(8), Theme.Primary);
+                Theme.DrawText(g, "预览整理", Theme.F(9.5f), Color.White, action, ContentAlignment.MiddleCenter);
+                action.X += action.Width + Theme.S(12);
+                Theme.FillRound(g, action, Theme.S(8), Theme.Card);
+                Theme.StrokeRound(g, action, Theme.S(8), Theme.Border);
+                Theme.DrawText(g, "打开桌面", Theme.F(9.5f), Theme.Text, action, ContentAlignment.MiddleCenter);
             }
         }
 
@@ -336,21 +319,13 @@ namespace DeskZen.Ui
                 Theme.SetupGraphics(e.Graphics);
                 Graphics g = e.Graphics;
                 Rectangle frame = new Rectangle(0, Theme.S(2), Width - 1, Height - Theme.S(4));
-                using (LinearGradientBrush wallpaper = new LinearGradientBrush(frame, Color.FromArgb(46, 96, 200), Color.FromArgb(112, 70, 176), 35f))
-                {
-                    using (GraphicsPath path = Theme.Round(frame, Theme.S(10)))
-                    {
-                        g.FillPath(wallpaper, path);
-                    }
-                }
-                using (SolidBrush glow = new SolidBrush(Color.FromArgb(40, 255, 255, 255)))
-                {
-                    g.FillEllipse(glow, frame.X - Theme.S(10), frame.Y + frame.Height / 3, frame.Width / 2, frame.Height / 2);
-                    g.FillEllipse(glow, frame.Right - frame.Width / 2, frame.Y + Theme.S(10), frame.Width / 3, frame.Height / 3);
-                }
+                GraphicsState state = g.Save();
+                using (GraphicsPath clip = Theme.Round(frame, Theme.S(10))) g.SetClip(clip);
+                OverviewBanner.DrawLandscape(g, frame.Width, frame.Height + frame.Y, Theme.Mix(Theme.Accent, Theme.Card, 0.4f));
+                g.Restore(state);
 
                 int margin = Theme.S(16);
-                Rectangle panel = new Rectangle(frame.X + margin, frame.Y + margin, frame.Width - margin * 2, frame.Height - margin * 2);
+                Rectangle panel = new Rectangle(frame.X + margin, frame.Y + margin, frame.Width - margin * 2, frame.Height - margin - Theme.S(38));
                 Color tone = Palette.Tone(App.Config.FenceTone);
                 float alpha = App.Config.FenceOpacity / 100f;
                 Color fill = Theme.Mix(Color.FromArgb(70, 90, 150), tone, alpha);
@@ -358,29 +333,23 @@ namespace DeskZen.Ui
                 Theme.FillRound(g, panel, radius, fill);
                 Theme.StrokeRound(g, panel, radius, Theme.Mix(fill, Color.White, 0.18f));
 
-                Color titleFill = Theme.Mix(fill, Color.White, 0.06f);
-                Theme.FillRound(g, new Rectangle(panel.X, panel.Y, panel.Width, Theme.S(28)), radius, titleFill);
-                Theme.FillRound(g, new Rectangle(panel.X, panel.Y + Theme.S(16), panel.Width, Theme.S(12)), 0, titleFill);
-                Theme.DrawText(g, "桌面文件", Theme.F(7f, true), Color.FromArgb(240, 244, 250), new Rectangle(panel.X + Theme.S(10), panel.Y + Theme.S(5), panel.Width - Theme.S(40), Theme.S(12)), ContentAlignment.MiddleLeft);
-                Theme.DrawText(g, "12 个项目", Theme.F(5.8f), Color.FromArgb(170, 182, 200), new Rectangle(panel.X + Theme.S(10), panel.Y + Theme.S(15), panel.Width - Theme.S(40), Theme.S(10)), ContentAlignment.MiddleLeft);
-                Theme.Glyph(g, Glyph.ChevronUp, 5.5f, Color.FromArgb(190, 200, 216), new Rectangle(panel.Right - Theme.S(26), panel.Y + Theme.S(6), Theme.S(14), Theme.S(14)));
-
-                int itemSize = Theme.S(38);
-                int count = Math.Max(1, Math.Min(4, panel.Width / (itemSize + Theme.S(8))));
-                for (int i = 0; i < count; i++)
+                Desktop.FenceForm.DrawHeader(g, new Rectangle(panel.X, panel.Y, panel.Width, Theme.S(44)), "桌面文件", 4, true, false);
+                string[] icons = { Glyph.Folder, Glyph.Picture, Glyph.Document, Glyph.Music };
+                string[] names = { "工作", "照片", "笔记", "音乐" };
+                int step = panel.Width / icons.Length;
+                for (int i = 0; i < icons.Length; i++)
                 {
-                    int x = panel.X + Theme.S(10) + i * (itemSize + Theme.S(8));
-                    int y = panel.Y + Theme.S(38);
-                    Theme.FillRound(g, new Rectangle(x, y, itemSize, itemSize), Theme.S(7), Color.FromArgb(72, 84, 108));
-                    Theme.Glyph(g, i % 2 == 0 ? Glyph.Document : Glyph.Picture, 11f, Color.FromArgb(220, 228, 240), new Rectangle(x, y, itemSize, itemSize));
-                    Theme.DrawText(g, "文件 " + (i + 1), Theme.F(5.6f), Color.FromArgb(226, 231, 240), new Rectangle(x - Theme.S(4), y + itemSize + Theme.S(2), itemSize + Theme.S(8), Theme.S(12)), ContentAlignment.MiddleCenter);
+                    int x = panel.X + i * step;
+                    int y = panel.Y + Theme.S(44);
+                    Theme.Glyph(g, icons[i], 16f, Color.FromArgb(215, 228, 251), new Rectangle(x, y, step, Theme.S(34)));
+                    Theme.DrawText(g, names[i], Theme.F(8.5f), Color.White, new Rectangle(x, y + Theme.S(34), step, Theme.S(20)), ContentAlignment.MiddleCenter);
                 }
 
                 string badge = Palette.ToneName(App.Config.FenceTone) + " · " + App.Config.FenceOpacity + "%" + (App.Config.FenceBlur ? " · 毛玻璃" : "");
-                int badgeWidth = TextRenderer.MeasureText(badge, Theme.F(6.5f)).Width + Theme.S(16);
-                Rectangle badgeRect = new Rectangle(frame.Right - badgeWidth - Theme.S(10), frame.Bottom - Theme.S(24), badgeWidth, Theme.S(16));
+                int badgeWidth = TextRenderer.MeasureText(badge, Theme.F(8f)).Width + Theme.S(16);
+                Rectangle badgeRect = new Rectangle(frame.Right - badgeWidth - Theme.S(10), frame.Bottom - Theme.S(30), badgeWidth, Theme.S(22));
                 Theme.FillRound(g, badgeRect, Theme.S(8), Color.FromArgb(120, 20, 24, 34));
-                Theme.DrawText(g, badge, Theme.F(6.5f), Color.FromArgb(225, 232, 244), badgeRect, ContentAlignment.MiddleCenter);
+                Theme.DrawText(g, badge, Theme.F(8f), Color.FromArgb(225, 232, 244), badgeRect, ContentAlignment.MiddleCenter);
             }
         }
     }

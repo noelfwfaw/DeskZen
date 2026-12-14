@@ -53,14 +53,14 @@ namespace DeskZen.Ui
             label.AutoSize = false;
             label.BackColor = Theme.Card;
             label.ForeColor = color;
-            label.Font = Theme.F(size);
+            label.Font = Theme.F(size + 1f);
+            label.UseMnemonic = false;
             return label;
         }
 
         protected static void PlaceHeaderButton(Card card, Control button)
         {
-            button.Location = new Point(card.Width - button.Width - Theme.S(16), Theme.S(14));
-            button.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            button.Location = new Point(card.Width - button.Width - Theme.S(16), Theme.S(12));
         }
 
         protected Rectangle Content
@@ -92,10 +92,9 @@ namespace DeskZen.Ui
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-            Theme.DrawText(g, HeaderTitle, Theme.F(15f, true), Theme.Text, new Rectangle(Theme.S(28), Theme.S(24), Width - Theme.S(200), Theme.S(30)), ContentAlignment.MiddleLeft);
-            Theme.DrawText(g, HeaderSub, Theme.F(7.5f), Theme.Muted, new Rectangle(Theme.S(28), Theme.S(54), Width - Theme.S(200), Theme.S(20)), ContentAlignment.MiddleLeft);
+            Theme.SetupGraphics(g);
+            Theme.DrawText(g, HeaderTitle, Theme.F(17f, true), Theme.Text, new Rectangle(Theme.S(28), Theme.S(17), Width - Theme.S(200), Theme.S(34)), ContentAlignment.MiddleLeft);
+            Theme.DrawText(g, HeaderSub, Theme.F(9.5f), Theme.Muted, new Rectangle(Theme.S(28), Theme.S(52), Width - Theme.S(60), Theme.S(21)), ContentAlignment.MiddleLeft);
             base.OnPaint(e);
         }
 

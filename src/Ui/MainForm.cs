@@ -22,17 +22,17 @@ namespace DeskZen.Ui
 
         private static readonly string[,] NavDef = new string[,]
         {
-            { "dashboard", "仪表盘", "\uE80F" },
-            { "fences", "桌面分区", "\uE8A9" },
-            { "organize", "智能归类", "\uE8CB" },
-            { "icons", "桌面图标", "\uE7F4" },
-            { "shortcuts", "快捷访问", "\uE838" },
-            { "search", "文件搜索", "\uE721" },
-            { "duplicates", "重复文件", "\uE8C8" },
-            { "wallpaper", "壁纸轮换", "\uE8B9" },
-            { "apps", "应用启动", "\uE71D" },
-            { "appearance", "外观", "\uE790" },
-            { "settings", "设置", "\uE713" }
+            { "dashboard", "桌面概览", Glyph.Home },
+            { "fences", "桌面分区", Glyph.Grid },
+            { "organize", "智能归类", Glyph.Sort },
+            { "icons", "桌面图标", Glyph.Monitor },
+            { "wallpaper", "壁纸轮换", Glyph.Picture },
+            { "search", "文件搜索", Glyph.Search },
+            { "duplicates", "重复文件", Glyph.Copy },
+            { "shortcuts", "快捷访问", Glyph.FolderOpen },
+            { "apps", "应用启动", Glyph.Apps },
+            { "appearance", "外观", Glyph.Palette },
+            { "settings", "设置", Glyph.Settings }
         };
 
         private Sidebar sidebar;
@@ -64,7 +64,8 @@ namespace DeskZen.Ui
             BackColor = Theme.Bg;
             Padding = new Padding(Theme.S(6));
             MinimumSize = new Size(Theme.S(980), Theme.S(620));
-            Size = new Size(Theme.S(1180), Theme.S(720));
+            Size = new Size(Math.Min(Theme.S(1180), Screen.PrimaryScreen.WorkingArea.Width),
+                Math.Min(Theme.S(740), Screen.PrimaryScreen.WorkingArea.Height));
             DoubleBuffered = true;
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
             try
@@ -106,6 +107,7 @@ namespace DeskZen.Ui
 
         private void BuildChrome()
         {
+            BackColor = Theme.Bg;
             host = new Panel();
             host.Dock = DockStyle.Fill;
             host.BackColor = Theme.Bg;
@@ -125,7 +127,7 @@ namespace DeskZen.Ui
             btnMin.Icon = Glyph.Minimize;
             btnMin.Click += delegate { WindowState = FormWindowState.Minimized; };
             btnMax = new CaptionButton();
-            btnMax.Icon = Glyph.Maximize;
+            btnMax.Icon = customMaximized ? Glyph.Restore : Glyph.Maximize;
             btnMax.Click += delegate { ToggleMaximize(); };
             btnClose = new CaptionButton();
             btnClose.Icon = Glyph.Close;
@@ -167,6 +169,7 @@ namespace DeskZen.Ui
 
             Theme.Use(App.Config.Dark, App.Config.Accent);
             BuildChrome();
+            if (App.Fences != null) App.Fences.ApplyAppearance();
             Navigate(key);
             UpdatePerformance();
         }
@@ -225,6 +228,13 @@ namespace DeskZen.Ui
             }
         }
 
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            if (Visible && App.StartupMs > 0 && currentKey == "dashboard")
+                pages[currentKey].OnActivated();
+        }
+
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
@@ -244,6 +254,24 @@ namespace DeskZen.Ui
             btnMin.Location = new Point(right - Theme.S(132), top);
             toast.Left = (ClientSize.Width - toast.Width) / 2;
             toast.Top = ClientSize.Height - Theme.S(66);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            using (SolidBrush brush = new SolidBrush(Theme.Sidebar))
+                e.Graphics.FillRectangle(brush, 0, 0, sidebar.Right - 1, Height);
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == (Keys.Control | Keys.K))
+            {
+                if (currentKey == "search") ((SearchPage)pages["search"]).FocusSearch();
+                else Navigate("search");
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
         }
 
         protected override void WndProc(ref Message m)
@@ -307,11 +335,6 @@ namespace DeskZen.Ui
             toast.Flash(message);
             toast.Left = (ClientSize.Width - toast.Width) / 2;
             toast.Top = ClientSize.Height - Theme.S(66);
-        }
-
-        public float CpuPercent
-        {
-            get { return cpuPercent; }
         }
 
         public int MemoryMb
@@ -490,17 +513,19 @@ namespace DeskZen.Ui
 
         public Sidebar()
         {
-            Width = Theme.S(216);
+            Width = Theme.S(202);
+            TabStop = false;
             BackColor = Theme.Sidebar;
         }
 
         public void AddNav(string key, string label, string icon)
         {
             NavItem item = new NavItem();
+            item.Name = key;
             item.Icon = icon;
             item.Label = label;
+            item.AccessibleRole = AccessibleRole.PushButton;
             item.BackColor = Theme.Sidebar;
-            item.Width = Theme.S(192);
             item.Click += delegate
             {
                 if (Navigate != null)
@@ -527,16 +552,19 @@ namespace DeskZen.Ui
         {
             memoryMb = mb;
             cpuPercent = cpu;
-            Invalidate();
+            Invalidate(new Rectangle(0, Height - Theme.S(44), Width, Theme.S(44)));
         }
 
         private void LayoutItems()
         {
-            int top = Theme.S(86);
-            int step = Theme.S(46);
-            foreach (NavItem item in order)
+            int top = Theme.S(78);
+            int step = Math.Max(Theme.S(34), Math.Min(Theme.S(46), (Height - Theme.S(208)) / 11));
+            for (int i = 0; i < order.Count; i++)
             {
-                item.Location = new Point(Theme.S(12), top);
+                NavItem item = order[i];
+                if (item.Name == "fences" || item.Name == "search") top += Theme.S(32);
+                if (item.Name == "appearance") top = Height - Theme.S(54) - step * 2;
+                item.Bounds = new Rectangle(Theme.S(10), top, Width - Theme.S(20), step - Theme.S(3));
                 top += step;
             }
         }
@@ -544,56 +572,36 @@ namespace DeskZen.Ui
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
-            foreach (NavItem item in order)
-            {
-                item.Width = Width - Theme.S(24);
-            }
+            LayoutItems();
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            Setup(e.Graphics);
             Graphics g = e.Graphics;
-            using (SolidBrush back = new SolidBrush(Theme.Sidebar))
-            {
-                g.FillRectangle(back, ClientRectangle);
-            }
-            using (System.Drawing.Drawing2D.LinearGradientBrush gradient = new System.Drawing.Drawing2D.LinearGradientBrush(
-                ClientRectangle, Color.FromArgb(0, Theme.Sidebar), Color.FromArgb(70, Theme.Mix(Theme.Sidebar, Theme.Bg, 0.6f)), 90f))
-            {
-                g.FillRectangle(gradient, ClientRectangle);
-            }
+            Setup(g);
+            int x = Theme.S(22);
             using (Pen line = new Pen(Theme.Border))
             {
                 g.DrawLine(line, Width - 1, 0, Width - 1, Height);
+                g.DrawLine(line, x, Height - Theme.S(46), Width - x, Height - Theme.S(46));
             }
 
-            Rectangle logo = new Rectangle(Theme.S(22), Theme.S(22), Theme.S(30), Theme.S(30));
-            Theme.FillGradient(g, logo, Theme.S(9), Theme.Accent, Theme.Green, 45f);
-            Theme.Glyph(g, Glyph.Grid, 10.5f, Color.White, logo);
+            Rectangle logo = new Rectangle(x, Theme.S(20), Theme.S(36), Theme.S(36));
+            Theme.FillGradient(g, logo, Theme.S(10), Theme.Accent, Color.FromArgb(52, 190, 171), 45f);
+            for (int i = 0; i < 4; i++)
+                Theme.FillRound(g, new Rectangle(logo.X + Theme.S(8 + i % 2 * 11), logo.Y + Theme.S(8 + i / 2 * 11),
+                    Theme.S(9), Theme.S(9)), Theme.S(2), Theme.Tint(Color.White, i == 0 || i == 3 ? 255 : 140));
+            Theme.DrawText(g, "DeskZen", Theme.F(15f, true), Theme.Text,
+                new Rectangle(Theme.S(68), Theme.S(15), Width - Theme.S(76), Theme.S(26)), ContentAlignment.MiddleLeft);
+            Theme.DrawText(g, "桌面管家  ·  v" + App.Version, Theme.F(8.5f), Theme.Dim,
+                new Rectangle(Theme.S(68), Theme.S(41), Width - Theme.S(76), Theme.S(18)), ContentAlignment.MiddleLeft);
 
-            Theme.DrawText(g, "DeskZen", Theme.F(11.5f, true), Theme.Text, new Rectangle(Theme.S(62), Theme.S(20), Width - Theme.S(72), Theme.S(22)), ContentAlignment.MiddleLeft);
-            Theme.DrawText(g, "桌面管家 · v" + App.Version, Theme.F(7.25f), Theme.Muted, new Rectangle(Theme.S(62), Theme.S(40), Width - Theme.S(72), Theme.S(16)), ContentAlignment.MiddleLeft);
+            Theme.DrawText(g, "桌面管理", Theme.F(8.5f), Theme.Dim, new Rectangle(x, items["fences"].Top - Theme.S(27), Width - x, Theme.S(20)), ContentAlignment.MiddleLeft);
+            Theme.DrawText(g, "效率工具", Theme.F(8.5f), Theme.Dim, new Rectangle(x, items["search"].Top - Theme.S(27), Width - x, Theme.S(20)), ContentAlignment.MiddleLeft);
 
-            int bottom = Height - Theme.S(96);
-            using (Pen line = new Pen(Theme.Border))
-            {
-                g.DrawLine(line, Theme.S(20), bottom - Theme.S(14), Width - Theme.S(20), bottom - Theme.S(14));
-            }
-
-            Theme.DrawText(g, "运行资源", Theme.F(7.25f), Theme.Dim, new Rectangle(Theme.S(22), bottom - Theme.S(2), Width - Theme.S(44), Theme.S(16)), ContentAlignment.MiddleLeft);
-            Theme.DrawText(g, memoryMb + " MB", Theme.F(8.5f, true), Theme.Text, new Rectangle(Theme.S(22), bottom + Theme.S(14), Theme.S(80), Theme.S(18)), ContentAlignment.MiddleLeft);
-            Theme.DrawText(g, "CPU " + cpuPercent.ToString("0.0") + "%", Theme.F(8.5f, true), Theme.Text, new Rectangle(Width - Theme.S(110), bottom + Theme.S(14), Theme.S(88), Theme.S(18)), ContentAlignment.MiddleRight);
-
-            Rectangle memoryBar = new Rectangle(Theme.S(22), bottom + Theme.S(36), Width - Theme.S(44), Theme.S(4));
-            Rectangle cpuBar = new Rectangle(Theme.S(22), bottom + Theme.S(46), Width - Theme.S(44), Theme.S(4));
-            Theme.FillRound(g, memoryBar, Theme.S(2), Theme.Dark ? Theme.Input : Theme.CardHover);
-            Theme.FillRound(g, cpuBar, Theme.S(2), Theme.Dark ? Theme.Input : Theme.CardHover);
-            float memoryRatio = Math.Min(1f, memoryMb / 50f);
-            float cpuRatio = Math.Min(1f, cpuPercent / 5f);
-            Theme.FillRound(g, new Rectangle(memoryBar.X, memoryBar.Y, Math.Max(4, (int)(memoryBar.Width * memoryRatio)), memoryBar.Height), Theme.S(2), Theme.Accent);
-            Theme.FillRound(g, new Rectangle(cpuBar.X, cpuBar.Y, Math.Max(4, (int)(cpuBar.Width * cpuRatio)), cpuBar.Height), Theme.S(2), Theme.Green);
-            Theme.DrawText(g, "目标 <50MB · <5% CPU · 托盘可退出", Theme.F(6.75f), Theme.Dim, new Rectangle(Theme.S(22), bottom + Theme.S(56), Width - Theme.S(44), Theme.S(14)), ContentAlignment.MiddleLeft);
+            Rectangle footer = new Rectangle(x, Height - Theme.S(46), Width - 2 * x, Theme.S(46));
+            Theme.DrawText(g, "内存 " + memoryMb + " MB", Theme.F(8.5f), Theme.Muted, footer, ContentAlignment.MiddleLeft);
+            Theme.DrawText(g, "CPU " + cpuPercent.ToString("0.0") + "%", Theme.F(8.5f), Theme.Muted, footer, ContentAlignment.MiddleRight);
         }
     }
 }

@@ -18,11 +18,11 @@ namespace DeskZen.Ui
         public SearchPage()
         {
             HeaderTitle = "文件搜索";
-            HeaderSub = "为桌面与常用目录建立轻量索引，输入关键词即时定位";
+            HeaderSub = "按文件名或路径搜索桌面与常用文件夹";
 
             card = new Card();
-            card.Title = "搜索文件";
-            card.Subtitle = "支持文件名与路径匹配，双击直接打开";
+            card.Title = "本地索引";
+            card.Subtitle = "用 ↑ ↓ 选择结果，按 Enter 或双击打开，按 Esc 清空";
             Controls.Add(card);
 
             btnRebuild = MakeButton("重建索引", Glyph.Refresh, BtnKind.Secondary, delegate
@@ -37,6 +37,7 @@ namespace DeskZen.Ui
 
             input = OnCard(new SearchInput());
             input.Placeholder = "输入文件名或路径关键词…";
+            input.Box.KeyDown += SearchKeyDown;
             input.TextChanged += delegate { DoSearch(); };
             card.Controls.Add(input);
 
@@ -46,7 +47,8 @@ namespace DeskZen.Ui
             results = new DataList<FileEntry>();
             results.Framed = false;
             results.RowHeight = Theme.S(48);
-            results.EmptyText = "输入关键词开始搜索";
+            results.EmptyIcon = Glyph.Search;
+            results.EmptyText = "输入文件名或路径开始搜索";
             results.PaintRow = PaintResult;
             results.ItemActivated += delegate { OpenSelected(); };
             results.RowRightClick += delegate { ShowMenu(); };
@@ -55,8 +57,6 @@ namespace DeskZen.Ui
             poll = new Timer();
             poll.Interval = 700;
             poll.Tick += delegate { UpdateStatus(); };
-            poll.Start();
-
             App.Search.Changed += SearchChanged;
             LayoutHere();
         }
@@ -68,12 +68,34 @@ namespace DeskZen.Ui
 
         public override void OnActivated()
         {
+            poll.Start();
             UpdateStatus();
             if (App.Search.Count == 0 && !App.Search.Building)
             {
                 App.Search.RebuildAsync(App.Config.IndexFolders);
             }
+            FocusSearch();
+        }
+
+        public override void OnDeactivated()
+        {
+            poll.Stop();
+        }
+
+        public void FocusSearch()
+        {
             input.Box.Focus();
+            input.Box.SelectAll();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                poll.Dispose();
+                App.Search.Changed -= SearchChanged;
+            }
+            base.Dispose(disposing);
         }
 
         private void SearchChanged(object sender, EventArgs e)
@@ -114,12 +136,31 @@ namespace DeskZen.Ui
         private void DoSearch()
         {
             string keyword = input.Text;
-            if (keyword.Trim().Length == 0)
+            results.EmptyText = string.IsNullOrWhiteSpace(keyword) ? "输入文件名或路径开始搜索" : "没有匹配的文件，请尝试其他关键词";
+            if (string.IsNullOrWhiteSpace(keyword))
             {
                 results.SetItems(new List<FileEntry>());
                 return;
             }
             results.SetItems(App.Search.Query(keyword, 200));
+            results.EnsureVisible(0);
+        }
+
+        private void SearchKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Modifiers != Keys.None) return;
+            if (e.KeyCode == Keys.Escape)
+                input.Box.Clear();
+            else if (e.KeyCode == Keys.Enter)
+                OpenSelected();
+            else if (e.KeyCode == Keys.Up || e.KeyCode == Keys.Down)
+            {
+                int next = results.SelectedIndex + (e.KeyCode == Keys.Down ? 1 : -1);
+                results.SelectedIndex = Math.Min(results.Items.Count - 1, Math.Max(0, next));
+                results.EnsureVisible(results.SelectedIndex);
+            }
+            else return;
+            e.SuppressKeyPress = true;
         }
 
         private void OpenSelected()

@@ -11,6 +11,7 @@ namespace DeskZen.Ui
         public List<T> Items = new List<T>();
         public int RowHeight = Theme.S(48);
         public string EmptyText = "暂无数据";
+        public string EmptyIcon = Glyph.Folder;
         public bool Framed = true;
         public Action<Graphics, Rectangle, T, int, bool> PaintRow;
         public event EventHandler SelectionChanged;
@@ -26,6 +27,7 @@ namespace DeskZen.Ui
 
         public DataList()
         {
+            BackColor = Theme.Card;
             RowHeight = Theme.S(48);
             Cursor = Cursors.Default;
             SetStyle(ControlStyles.Selectable, false);
@@ -88,9 +90,9 @@ namespace DeskZen.Ui
             {
                 scroll = top;
             }
-            else if (top + RowHeight > scroll + Height)
+            else if (top + RowHeight + Theme.S(8) > scroll + Height)
             {
-                scroll = Math.Min(MaxScroll, top + RowHeight - Height);
+                scroll = Math.Min(MaxScroll, top + RowHeight + Theme.S(8) - Height);
             }
             Invalidate();
         }
@@ -110,9 +112,10 @@ namespace DeskZen.Ui
             get { return ContentHeight > Height; }
         }
 
-        private Rectangle ListArea
+        protected override void OnResize(EventArgs e)
         {
-            get { return new Rectangle(0, 0, Width, Height); }
+            base.OnResize(e);
+            scroll = Math.Min(scroll, MaxScroll);
         }
 
         private int RowAt(int y)
@@ -225,7 +228,7 @@ namespace DeskZen.Ui
             if (index >= 0 && e.X <= Width - (NeedScroll ? Theme.S(14) : 0))
             {
                 SelectedIndex = index;
-                if (RowClick != null)
+                if (e.Button == MouseButtons.Left && RowClick != null)
                 {
                     RowClick(this, e);
                 }
@@ -236,7 +239,7 @@ namespace DeskZen.Ui
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
             int index = RowAt(e.Y);
-            if (index >= 0 && index == selected && ItemActivated != null)
+            if (e.Button == MouseButtons.Left && index >= 0 && index == selected && ItemActivated != null)
             {
                 ItemActivated(this, EventArgs.Empty);
             }
@@ -268,8 +271,15 @@ namespace DeskZen.Ui
 
             if (Items.Count == 0)
             {
-                Theme.Glyph(g, Glyph.Folder, 20f, Theme.Dim, new Rectangle(0, Height / 2 - Theme.S(42), Width, Theme.S(40)));
-                Theme.DrawText(g, EmptyText, Theme.F(9f), Theme.Dim, new Rectangle(Theme.S(20), Height / 2, Width - Theme.S(40), Theme.S(24)), ContentAlignment.MiddleCenter);
+                int size = Height >= Theme.S(88) ? Theme.S(46) : 0;
+                int y = (Height - size - Theme.S(32)) / 2;
+                if (size > 0)
+                {
+                    Rectangle badge = new Rectangle((Width - size) / 2, y, size, size);
+                    Theme.FillRound(g, badge, Theme.S(14), Theme.AccentSoft);
+                    Theme.Glyph(g, EmptyIcon, 17f, Theme.Accent, badge);
+                }
+                Theme.DrawText(g, EmptyText, Theme.F(9.5f), Theme.Muted, new Rectangle(Theme.S(8), y + size + Theme.S(7), Width - Theme.S(16), Theme.S(25)), ContentAlignment.MiddleCenter);
                 return;
             }
 
@@ -334,6 +344,7 @@ namespace DeskZen.Ui
 
         public TileGrid()
         {
+            BackColor = Theme.Card;
             SetStyle(ControlStyles.Selectable, false);
         }
 
@@ -512,7 +523,7 @@ namespace DeskZen.Ui
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
             int index = HitTile(e.Location);
-            if (index >= 0 && index == selected && ItemActivated != null)
+            if (e.Button == MouseButtons.Left && index >= 0 && index == selected && ItemActivated != null)
             {
                 ItemActivated(this, EventArgs.Empty);
             }
@@ -549,6 +560,11 @@ namespace DeskZen.Ui
                     else if (i == hover)
                     {
                         Theme.FillRound(g, tile, Theme.S(11), Theme.CardHover);
+                    }
+                    else
+                    {
+                        Theme.FillRound(g, tile, Theme.S(11), Theme.Input);
+                        Theme.StrokeRound(g, tile, Theme.S(11), Theme.Border);
                     }
                     if (PaintTile != null)
                     {

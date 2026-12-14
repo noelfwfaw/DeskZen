@@ -17,6 +17,51 @@ namespace DeskZen.Ui
             BackColor = Theme.Bg;
         }
 
+        public string Label
+        {
+            get { return Text; }
+            set { Text = AccessibleName = value; }
+        }
+
+        protected override bool ProcessDialogKey(Keys keyData)
+        {
+            if (keyData == Keys.Enter && (this is FlatButton || this is NavItem || this is PathField))
+            {
+                OnClick(EventArgs.Empty);
+                return true;
+            }
+            return base.ProcessDialogKey(keyData);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyData == Keys.Space && (this is FlatButton || this is NavItem || this is CheckX || this is ToggleSwitch || this is PathField))
+            {
+                e.SuppressKeyPress = true;
+                OnClick(EventArgs.Empty);
+                return;
+            }
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnGotFocus(EventArgs e)
+        {
+            base.OnGotFocus(e);
+            Invalidate();
+        }
+
+        protected override void OnLostFocus(EventArgs e)
+        {
+            base.OnLostFocus(e);
+            Invalidate();
+        }
+
+        protected void DrawFocus(Graphics g)
+        {
+            if (Focused && ShowFocusCues)
+                Theme.StrokeRound(g, new Rectangle(1, 1, Width - 3, Height - 3), Theme.S(7), Theme.Accent);
+        }
+
         protected static void Setup(Graphics g)
         {
             Theme.SetupGraphics(g);
@@ -28,16 +73,16 @@ namespace DeskZen.Ui
         Primary,
         Secondary,
         Ghost,
+        Action,
         Danger
     }
 
     /// <summary>圆角按钮。</summary>
     internal class FlatButton : Dz
     {
-        public string Label = "";
         public string Icon = "";
         public BtnKind Kind = BtnKind.Secondary;
-        public int Radius = 9;
+        public int Radius = 8;
 
         private bool hover;
         private bool press;
@@ -45,9 +90,10 @@ namespace DeskZen.Ui
         public FlatButton()
         {
             Cursor = Cursors.Hand;
-            Font = Theme.F(9f);
+            Font = Theme.F(10.5f);
             Height = Theme.S(34);
-            BackColor = Theme.Bg;
+            BackColor = Color.Transparent;
+            AccessibleRole = AccessibleRole.PushButton;
         }
 
         protected override void OnMouseEnter(EventArgs e)
@@ -90,19 +136,28 @@ namespace DeskZen.Ui
             Setup(e.Graphics);
             Graphics g = e.Graphics;
             Rectangle rect = new Rectangle(0, 0, Width - 1, Height - 1);
+            if (Kind == BtnKind.Action)
+            {
+                if (hover || press) Theme.FillRound(g, rect, Theme.S(8), press ? Theme.AccentSoft : Theme.CardHover);
+                Theme.Glyph(g, Icon, 12f, Theme.Accent, new Rectangle(Theme.S(6), 0, Theme.S(24), Height));
+                Theme.DrawText(g, Label, Font, Theme.Text, new Rectangle(Theme.S(40), 0, Width - Theme.S(72), Height), ContentAlignment.MiddleLeft);
+                Theme.Glyph(g, Glyph.ChevronRight, 8f, Theme.Dim, new Rectangle(Width - Theme.S(28), 0, Theme.S(20), Height));
+                DrawFocus(g);
+                return;
+            }
             Color fill;
             Color line;
             Color fore;
 
             if (!Enabled)
             {
-                fill = Kind == BtnKind.Primary ? Color.FromArgb(Theme.Dark ? 55 : 150, Theme.Accent) : Color.Transparent;
+                fill = Theme.Tint(Theme.Text, 7);
                 line = Theme.Border;
                 fore = Theme.Dim;
             }
             else if (Kind == BtnKind.Primary)
             {
-                fill = hover || press ? Theme.AccentHover : Theme.Accent;
+                fill = hover ? Theme.AccentHover : Theme.Primary;
                 line = Color.Transparent;
                 fore = Color.White;
             }
@@ -114,59 +169,60 @@ namespace DeskZen.Ui
             }
             else if (Kind == BtnKind.Ghost)
             {
-                fill = hover ? (Theme.Dark ? Theme.CardHover : Theme.CardHover) : Color.Transparent;
+                fill = hover ? Theme.CardHover : Color.Transparent;
                 line = Color.Transparent;
                 fore = hover ? Theme.Text : Theme.Muted;
             }
             else
             {
-                fill = hover || press ? Theme.CardHover : Theme.Tint(Theme.Text, Theme.Dark ? 12 : 6);
-                line = Theme.Border;
+                fill = hover ? Theme.CardHover : Theme.Tint(Theme.Text, Theme.Dark ? 9 : 2);
+                line = Theme.Mix(Theme.Card, Theme.Text, hover ? 0.3f : 0.16f);
                 fore = Theme.Text;
             }
 
             if (fill != Color.Transparent)
             {
-                if (Kind == BtnKind.Primary && Enabled)
-                {
-                    Theme.FillGradient(g, rect, Theme.S(Radius), fill, Theme.Mix(fill, Color.Black, 0.14f), 0f);
-                }
-                else
-                {
-                    Theme.FillRound(g, rect, Theme.S(Radius), fill);
-                }
+                Theme.FillRound(g, rect, Theme.S(Radius), fill);
             }
+            if (press && Enabled)
+                Theme.FillRound(g, rect, Theme.S(Radius), Color.FromArgb(30, Color.Black));
             if (line != Color.Transparent)
             {
                 Theme.StrokeRound(g, rect, Theme.S(Radius), line);
             }
 
-            Font font = Theme.F(9f);
-            float textWidth = g.MeasureString(Label, font).Width;
+            float textWidth = g.MeasureString(Label, Font).Width;
             int iconWidth = string.IsNullOrEmpty(Icon) ? 0 : Theme.S(15);
             int gap = iconWidth > 0 ? Theme.S(7) : 0;
             int total = (int)textWidth + iconWidth + gap;
-            int startX = Math.Max(Theme.S(10), (Width - total) / 2);
+            int startX = Math.Max(Theme.S(4), (Width - total) / 2);
 
             if (iconWidth > 0)
             {
-                Theme.Glyph(g, Icon, 9.5f, fore, new Rectangle(startX, 0, iconWidth, Height));
+                Theme.Glyph(g, Icon, 10f, fore, new Rectangle(startX, 0, iconWidth, Height));
             }
-            Theme.DrawText(g, Label, font, fore, new Rectangle(startX + iconWidth + gap, 0, Width - startX - iconWidth - gap, Height), ContentAlignment.MiddleLeft);
+            Theme.DrawText(g, Label, Font, fore, new Rectangle(startX + iconWidth + gap, 0, Width - startX - iconWidth - gap, Height), ContentAlignment.MiddleLeft);
+            DrawFocus(g);
         }
     }
 
     /// <summary>标题栏窗口按钮。</summary>
     internal class CaptionButton : Dz
     {
-        public string Icon = "";
+        private string icon = "";
+        public string Icon
+        {
+            get { return icon; }
+            set { icon = value; Invalidate(); }
+        }
         public bool Danger;
         private bool hover;
 
         public CaptionButton()
         {
             Cursor = Cursors.Hand;
-            Size = new Size(Theme.S(44), Theme.S(42));
+            TabStop = false;
+            Size = new Size(Theme.S(44), Theme.S(38));
             BackColor = Theme.Bg;
         }
 
@@ -199,14 +255,13 @@ namespace DeskZen.Ui
     internal class NavItem : Dz
     {
         public string Icon = "";
-        public string Label = "";
         public bool Active;
         private bool hover;
 
         public NavItem()
         {
             Cursor = Cursors.Hand;
-            Height = Theme.S(42);
+            Height = Theme.S(40);
             BackColor = Theme.Sidebar;
         }
 
@@ -228,19 +283,20 @@ namespace DeskZen.Ui
         {
             Setup(e.Graphics);
             Graphics g = e.Graphics;
-            Rectangle rect = new Rectangle(0, 0, Width, Height);
             if (Active)
             {
                 Theme.FillRound(g, new Rectangle(0, 0, Width - 1, Height - 1), Theme.S(9), Theme.AccentSoft);
-                Theme.FillRound(g, new Rectangle(0, Theme.S(12), Theme.S(3), Height - Theme.S(24)), Theme.S(2), Theme.Accent);
             }
             else if (hover)
             {
                 Theme.FillRound(g, new Rectangle(0, 0, Width - 1, Height - 1), Theme.S(9), Theme.Tint(Theme.Text, Theme.Dark ? 12 : 8));
             }
             Color fore = Active ? Theme.Accent : (hover ? Theme.Text : Theme.Muted);
-            Theme.Glyph(g, Icon, 10f, fore, new Rectangle(Theme.S(12), 0, Theme.S(18), Height));
-            Theme.DrawText(g, Label, Theme.F(9.5f), fore, new Rectangle(Theme.S(40), 0, Width - Theme.S(46), Height), ContentAlignment.MiddleLeft);
+            Theme.Glyph(g, Icon, 12f, fore, new Rectangle(Theme.S(13), 0, Theme.S(22), Height));
+            Theme.DrawText(g, Label, Theme.F(10.5f, Active), fore, new Rectangle(Theme.S(45), 0, Width - Theme.S(52), Height), ContentAlignment.MiddleLeft);
+            if (Icon == Glyph.Search)
+                Theme.DrawText(g, "Ctrl K", Theme.F(8.5f), Active ? fore : Theme.Dim, new Rectangle(0, 0, Width - Theme.S(14), Height), ContentAlignment.MiddleRight);
+            DrawFocus(g);
         }
     }
 
@@ -299,7 +355,7 @@ namespace DeskZen.Ui
         {
             Setup(e.Graphics);
             Graphics g = e.Graphics;
-            Color track = Blend(Theme.Border, Theme.Accent, pos);
+            Color track = Theme.Mix(Theme.Mix(Theme.Card, Theme.Text, 0.3f), Theme.Primary, pos);
             Theme.FillRound(g, new Rectangle(0, 0, Width, Height), Height / 2, track);
             int knob = Height - Theme.S(6);
             int x = (int)(Theme.S(3) + pos * (Width - knob - Theme.S(6)));
@@ -308,22 +364,14 @@ namespace DeskZen.Ui
                 g.FillEllipse(shadow, x, Theme.S(4), knob, knob);
             }
             g.FillEllipse(Brushes.White, x, Theme.S(3), knob, knob);
+            DrawFocus(g);
         }
 
-        private static Color Blend(Color a, Color b, float t)
-        {
-            return Color.FromArgb(
-                (int)(a.R + (b.R - a.R) * t),
-                (int)(a.G + (b.G - a.G) * t),
-                (int)(a.B + (b.B - a.B) * t));
-        }
     }
 
     /// <summary>自定义复选框。</summary>
     internal class CheckX : Dz
     {
-        public event EventHandler CheckedChanged;
-        public string Label = "";
         private bool _checked;
         private bool hover;
 
@@ -345,10 +393,6 @@ namespace DeskZen.Ui
                 }
                 _checked = value;
                 Invalidate();
-                if (CheckedChanged != null)
-                {
-                    CheckedChanged(this, EventArgs.Empty);
-                }
             }
         }
 
@@ -380,15 +424,16 @@ namespace DeskZen.Ui
             Rectangle boxRect = new Rectangle(0, (Height - box) / 2, box, box);
             if (_checked)
             {
-                Theme.FillRound(g, boxRect, Theme.S(5), Theme.Accent);
-                Theme.Glyph(g, Glyph.Check, 7.5f, Color.White, boxRect);
+                Theme.FillRound(g, boxRect, Theme.S(5), Theme.Primary);
+                Theme.Glyph(g, Glyph.Check, 9f, Color.White, boxRect);
             }
             else
             {
                 Theme.FillRound(g, boxRect, Theme.S(5), hover ? Theme.Tint(Theme.Text, 10) : Color.Transparent);
-                Theme.StrokeRound(g, boxRect, Theme.S(5), hover ? Theme.Muted : Theme.Border);
+                Theme.StrokeRound(g, boxRect, Theme.S(5), hover ? Theme.Accent : Theme.Dim);
             }
-            Theme.DrawText(g, Label, Theme.F(9f), Theme.Text, new Rectangle(box + Theme.S(9), 0, Width - box - Theme.S(9), Height), ContentAlignment.MiddleLeft);
+            Theme.DrawText(g, Label, Theme.F(10f), Theme.Text, new Rectangle(box + Theme.S(9), 0, Width - box - Theme.S(9), Height), ContentAlignment.MiddleLeft);
+            DrawFocus(g);
         }
     }
 
@@ -464,13 +509,13 @@ namespace DeskZen.Ui
             int width = Width / Options.Length;
             for (int i = 0; i < Options.Length; i++)
             {
-                Rectangle item = new Rectangle(i * width, Theme.S(3), width - Theme.S(2), Height - Theme.S(6));
+                Rectangle item = new Rectangle(i * width + Theme.S(3), Theme.S(3), width - Theme.S(6), Height - Theme.S(6));
                 if (i == Selected)
                 {
                     Theme.FillRound(g, item, Theme.S(7), Theme.Dark ? Theme.CardHover : Color.White);
                     Theme.StrokeRound(g, item, Theme.S(7), Theme.Border);
                 }
-                Color fore = i == Selected ? Theme.Text : (i == hover ? Theme.Muted : Theme.Dim);
+                Color fore = i == Selected ? Theme.Accent : (i == hover ? Theme.Text : Theme.Muted);
                 Theme.DrawText(g, Options[i], Theme.F(8.5f), fore, item, ContentAlignment.MiddleCenter);
             }
         }
@@ -655,8 +700,8 @@ namespace DeskZen.Ui
                 }
 
                 string label = Labels != null && i < Labels.Length ? Labels[i] : "";
-                Theme.DrawText(g, label, Theme.F(6.5f), selected ? Theme.Text : Theme.Muted,
-                    new Rectangle(cell.X, swatch.Bottom + Theme.S(2), cell.Width, Theme.S(14)), ContentAlignment.MiddleCenter);
+                Theme.DrawText(g, label, Theme.F(8f), selected ? Theme.Text : Theme.Muted,
+                    new Rectangle(cell.X, swatch.Bottom + Theme.S(4), cell.Width, Theme.S(15)), ContentAlignment.MiddleCenter);
             }
         }
     }
@@ -821,7 +866,7 @@ namespace DeskZen.Ui
             get
             {
                 int pad = Theme.S(18);
-                int top = ShowHeader ? Theme.S(66) : Theme.S(14);
+                int top = ShowHeader ? Theme.S(Subtitle.Length > 0 ? 70 : 54) : Theme.S(14);
                 return new Rectangle(pad, top, Math.Max(0, Width - pad * 2), Math.Max(0, Height - top - pad));
             }
         }
@@ -833,61 +878,20 @@ namespace DeskZen.Ui
             Rectangle rect = new Rectangle(0, 0, Width - 1, Height - 1);
             Theme.FillRound(g, rect, Theme.S(Radius), Theme.Card);
             Theme.StrokeRound(g, rect, Theme.S(Radius), Theme.Border);
-            if (Theme.Dark)
-            {
-                using (Pen shine = new Pen(Color.FromArgb(16, 255, 255, 255)))
-                {
-                    g.DrawLine(shine, Theme.S(18), 1, Width - Theme.S(18), 1);
-                }
-            }
             if (ShowHeader && Title.Length > 0)
             {
-                Theme.DrawText(g, Title, Theme.F(10.5f, true), Theme.Text, new Rectangle(Theme.S(18), Theme.S(14), Width - Theme.S(36), Theme.S(22)), ContentAlignment.MiddleLeft);
+                int right = Width - Theme.S(18);
+                foreach (Control child in Controls)
+                {
+                    if (child.Visible && child.Top < Theme.S(48))
+                        right = Math.Min(right, child.Left - Theme.S(6));
+                }
+                int width = right - Theme.S(18);
+                Theme.DrawText(g, Title, Theme.F(12f, true), Theme.Text, new Rectangle(Theme.S(18), Theme.S(14), width, Theme.S(24)), ContentAlignment.MiddleLeft);
                 if (Subtitle.Length > 0)
-                {
-                    Theme.DrawText(g, Subtitle, Theme.F(8.25f), Theme.Muted, new Rectangle(Theme.S(18), Theme.S(36), Width - Theme.S(36), Theme.S(18)), ContentAlignment.MiddleLeft);
-                }
-                using (Pen pen = new Pen(Theme.Border))
-                {
-                    g.DrawLine(pen, Theme.S(18), Theme.S(60), Width - Theme.S(18), Theme.S(60));
-                }
+                    Theme.DrawText(g, Subtitle, Theme.F(9f), Theme.Muted, new Rectangle(Theme.S(18), Theme.S(39), width, Theme.S(20)), ContentAlignment.MiddleLeft);
             }
             base.OnPaint(e);
-        }
-    }
-
-    /// <summary>仪表盘指标卡。</summary>
-    internal class StatCard : Dz
-    {
-        public string Caption = "";
-        public string Value = "";
-        public string Sub = "";
-        public string Icon = "";
-        public Color Tone = Theme.Accent;
-
-        public StatCard()
-        {
-            BackColor = Color.Transparent;
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            Setup(e.Graphics);
-            Graphics g = e.Graphics;
-            Rectangle rect = new Rectangle(0, 0, Width - 1, Height - 1);
-            Theme.FillRound(g, rect, Theme.S(12), Theme.Card);
-            Theme.StrokeRound(g, rect, Theme.S(12), Theme.Border);
-
-            Rectangle badge = new Rectangle(Width - Theme.S(50), Theme.S(16), Theme.S(34), Theme.S(34));
-            Theme.FillRound(g, badge, Theme.S(10), Theme.Tint(Tone, Theme.Dark ? 36 : 22));
-            Theme.Glyph(g, Icon, 10f, Tone, badge);
-
-            Theme.DrawText(g, Caption, Theme.F(8.5f), Theme.Muted, new Rectangle(Theme.S(18), Theme.S(16), Width - Theme.S(70), Theme.S(18)), ContentAlignment.MiddleLeft);
-            Theme.DrawText(g, Value, Theme.F(19f, true), Theme.Text, new Rectangle(Theme.S(18), Theme.S(38), Width - Theme.S(36), Theme.S(34)), ContentAlignment.MiddleLeft);
-            if (Sub.Length > 0)
-            {
-                Theme.DrawText(g, Sub, Theme.F(8f), Theme.Dim, new Rectangle(Theme.S(18), Height - Theme.S(28), Width - Theme.S(36), Theme.S(16)), ContentAlignment.MiddleLeft);
-            }
         }
     }
 
@@ -947,8 +951,11 @@ namespace DeskZen.Ui
             Theme.StrokeRound(g, rect, Theme.S(9), hover ? Theme.Muted : Theme.Border);
             Theme.Glyph(g, Glyph.Folder, 9.5f, Theme.Muted, new Rectangle(Theme.S(10), 0, Theme.S(16), Height));
             bool empty = _value.Length == 0;
-            Theme.DrawText(g, empty ? "点击选择文件夹" : _value, Theme.F(9f), empty ? Theme.Dim : Theme.Text, new Rectangle(Theme.S(34), 0, Width - Theme.S(84), Height), ContentAlignment.MiddleLeft);
+            TextRenderer.DrawText(g, empty ? "选择文件夹" : _value, Theme.F(9.5f),
+                new Rectangle(Theme.S(34), 0, Width - Theme.S(66), Height), empty ? Theme.Dim : Theme.Text,
+                TextFormatFlags.NoPrefix | TextFormatFlags.PathEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter);
             Theme.Glyph(g, Glyph.ChevronRight, 8f, Theme.Dim, new Rectangle(Width - Theme.S(30), 0, Theme.S(18), Height));
+            DrawFocus(g);
         }
     }
 
@@ -1065,8 +1072,7 @@ namespace DeskZen.Ui
             Rectangle rect = new Rectangle(0, 0, Width - 1, Height - 1);
             Theme.FillRound(g, rect, Theme.S(12), Theme.Dark ? Color.FromArgb(45, 52, 66) : Color.FromArgb(36, 42, 56));
             Rectangle dot = new Rectangle(Theme.S(16), (Height - Theme.S(20)) / 2, Theme.S(20), Theme.S(20));
-            Theme.FillRound(g, dot, Theme.S(10), Theme.Green);
-            Theme.Glyph(g, Glyph.Check, 7f, Color.White, dot);
+            Theme.Glyph(g, Glyph.Info, 12f, Color.White, dot);
             Theme.DrawText(g, message, Theme.F(9f), Color.FromArgb(238, 242, 250), new Rectangle(Theme.S(44), 0, Width - Theme.S(58), Height), ContentAlignment.MiddleLeft);
         }
     }

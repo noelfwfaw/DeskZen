@@ -10,8 +10,8 @@ namespace DeskZen.Ui
 {
     internal class WallpaperPage : Page
     {
-        private static readonly int[] Minutes = new int[] { 1, 15, 60, 360, 1440 };
-        private static readonly string[] MinuteLabels = new string[] { "1 分钟", "15 分钟", "1 小时", "6 小时", "24 小时" };
+        private static readonly int[] Minutes = new int[] { 1, 15, 30, 60, 360, 1440 };
+        private static readonly string[] MinuteLabels = new string[] { "1分", "15分", "30分", "1小时", "6小时", "1天" };
 
         private readonly Card configCard;
         private readonly Card previewCard;
@@ -39,12 +39,12 @@ namespace DeskZen.Ui
 
             configCard = new Card();
             configCard.Title = "轮换设置";
-            configCard.Subtitle = "全程本地处理，不上传任何图片";
+            configCard.Subtitle = "选择图片来源、播放顺序和切换间隔";
             Controls.Add(configCard);
 
             previewCard = new Card();
-            previewCard.Title = "当前壁纸";
-            previewCard.Subtitle = "点击下方图片可立即应用";
+            previewCard.Title = "壁纸预览";
+            previewCard.Subtitle = "双击列表中的图片可应用";
             Controls.Add(previewCard);
 
             folderLabel = Caption("壁纸文件夹", 8f, Theme.Muted);
@@ -62,7 +62,6 @@ namespace DeskZen.Ui
 
             interval = OnCard(new Segmented());
             interval.Options = MinuteLabels;
-            interval.Selected = 2;
             interval.Changed += delegate
             {
                 App.Config.WallpaperMinutes = Minutes[interval.Selected];
@@ -75,6 +74,7 @@ namespace DeskZen.Ui
             configCard.Controls.Add(shuffleLabel);
 
             shuffle = OnCard(new ToggleSwitch());
+            shuffle.Checked = App.Config.WallpaperShuffle;
             shuffle.CheckedChanged += delegate
             {
                 App.Config.WallpaperShuffle = shuffle.Checked;
@@ -86,6 +86,7 @@ namespace DeskZen.Ui
             configCard.Controls.Add(enableLabel);
 
             enable = OnCard(new ToggleSwitch());
+            enable.Checked = App.Config.WallpaperEnabled;
             enable.CheckedChanged += delegate
             {
                 if (enable.Checked)
@@ -154,7 +155,9 @@ namespace DeskZen.Ui
             previewCard.Controls.Add(btnRefresh);
 
             images = new DataList<string>();
-            images.RowHeight = Theme.S(44);
+            images.RowHeight = Theme.S(50);
+            images.Framed = false;
+            images.EmptyIcon = Glyph.Picture;
             images.EmptyText = "未发现图片，请更换文件夹";
             images.PaintRow = PaintImage;
             images.ItemActivated += delegate
@@ -170,8 +173,6 @@ namespace DeskZen.Ui
             App.Wallpaper.Changed += WallpaperChanged;
 
             interval.Selected = NearestIndex(App.Config.WallpaperMinutes);
-            shuffle.Checked = App.Config.WallpaperShuffle;
-            enable.Checked = App.Config.WallpaperEnabled;
             folderField.Value = App.Config.WallpaperFolders.Count > 0 ? App.Config.WallpaperFolders[0] : "";
 
             LayoutHere();
@@ -185,6 +186,12 @@ namespace DeskZen.Ui
         public override void OnActivated()
         {
             ReloadImages();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) App.Wallpaper.Changed -= WallpaperChanged;
+            base.Dispose(disposing);
         }
 
         private static int NearestIndex(int minutes)
@@ -222,12 +229,9 @@ namespace DeskZen.Ui
 
         private void ReloadImages()
         {
-            App.Config.WallpaperEnabled = enable.Checked;
-            App.Save();
             App.Wallpaper.RefreshImages();
-            ApplyImageList();
-            preview.Load(App.Config.WallpaperCurrent);
-            countLabel.Text = CountText();
+            App.Wallpaper.Sync();
+            WallpaperChanged(this, EventArgs.Empty);
         }
 
         private void ApplyImageList()
@@ -246,7 +250,7 @@ namespace DeskZen.Ui
 
         private string CountText()
         {
-            string state = enable.Checked ? "轮换运行中" : "轮换已关闭";
+            string state = !enable.Checked ? "轮换已关闭" : (App.Wallpaper.ImageCount == 0 ? "等待可用图片" : "轮换运行中");
             return "已发现 " + App.Wallpaper.ImageCount + " 张图片 · " + state;
         }
 
@@ -257,7 +261,7 @@ namespace DeskZen.Ui
                 return;
             }
             preview.Load(App.Config.WallpaperCurrent);
-            currentLabel.Text = "当前：" + System.IO.Path.GetFileName(App.Config.WallpaperCurrent);
+            currentLabel.Text = string.IsNullOrEmpty(App.Config.WallpaperCurrent) ? "未选择图片" : Path.GetFileName(App.Config.WallpaperCurrent);
             ApplyImageList();
             countLabel.Text = CountText();
         }
@@ -342,6 +346,12 @@ namespace DeskZen.Ui
             public WallpaperPreview()
             {
                 BackColor = Theme.Card;
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing && thumb != null) thumb.Dispose();
+                base.Dispose(disposing);
             }
 
             public void Load(string path)

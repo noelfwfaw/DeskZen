@@ -22,11 +22,11 @@ namespace DeskZen.Ui
         public AppsPage()
         {
             HeaderTitle = "应用启动";
-            HeaderSub = "自动收集开始菜单应用，固定常用程序，双击即可启动";
+            HeaderSub = "搜索开始菜单中的应用，或添加本地程序";
 
             card = new Card();
             card.Title = "常用应用";
-            card.Subtitle = "双击磁贴启动 · 右键可固定或打开文件位置";
+            card.Subtitle = "双击启动，右键可固定应用或打开文件位置";
             Controls.Add(card);
 
             btnAdd = MakeButton("添加程序", Glyph.Add, BtnKind.Primary, delegate { AddProgram(); });
@@ -53,7 +53,7 @@ namespace DeskZen.Ui
             grid.TileRightClick += delegate { ShowMenu(); };
             card.Controls.Add(grid);
 
-            hint = Caption("应用列表来自当前用户的开始菜单，不会创建任何快捷方式或后台进程。", 7.5f, Theme.Dim);
+            hint = Caption("固定的应用会优先显示。", 7.5f, Theme.Dim);
             card.Controls.Add(hint);
 
             LayoutHere();
@@ -100,8 +100,7 @@ namespace DeskZen.Ui
                         loading = false;
                         loaded = true;
                         btnRefresh.Enabled = true;
-                        hint.Text = "应用列表来自当前用户的开始菜单，不会创建任何快捷方式或后台进程。";
-                        grid.EmptyText = "没有找到应用，请尝试刷新";
+                        hint.Text = "固定的应用会优先显示。";
                         ApplyFilter();
                     });
                 }
@@ -117,6 +116,7 @@ namespace DeskZen.Ui
         private void ApplyFilter()
         {
             string keyword = filter.Text.Trim();
+            if (!loading) grid.EmptyText = keyword.Length == 0 ? "没有找到应用，请尝试刷新" : "没有匹配的应用";
             if (keyword.Length == 0)
             {
                 grid.SetItems(new List<AppEntry>(apps));
@@ -213,10 +213,10 @@ namespace DeskZen.Ui
                 Theme.Glyph(g, Glyph.Apps, 11f, Theme.Accent, iconRect);
             }
 
-            Theme.DrawText(g, app.Name, Theme.F(8.5f), Theme.Text,
+            Theme.DrawText(g, app.Name, Theme.F(9.5f), Theme.Text,
                 new Rectangle(tile.X + Theme.S(8), tile.Y + Theme.S(60), tile.Width - Theme.S(16), Theme.S(20)), ContentAlignment.MiddleCenter);
             string sub = app.Pinned ? "已固定" : "开始菜单";
-            Theme.DrawText(g, sub, Theme.F(7.25f), app.Pinned ? Theme.Accent : Theme.Dim,
+            Theme.DrawText(g, sub, Theme.F(8.5f), app.Pinned ? Theme.Accent : Theme.Dim,
                 new Rectangle(tile.X + Theme.S(8), tile.Y + Theme.S(80), tile.Width - Theme.S(16), Theme.S(16)), ContentAlignment.MiddleCenter);
 
             if (app.Pinned)

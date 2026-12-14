@@ -44,11 +44,11 @@ namespace DeskZen.Ui
         public DuplicatesPage()
         {
             HeaderTitle = "重复文件";
-            HeaderSub = "按大小与内容哈希精确比对，删除前统一进入回收站";
+            HeaderSub = "按文件内容查找重复项，确认后将所选文件移入回收站";
 
             optionsCard = new Card();
             optionsCard.Title = "扫描设置";
-            optionsCard.Subtitle = "选择范围与最小体积，避免无意义的逐字节比对";
+            optionsCard.Subtitle = "选择要检查的文件夹和文件大小下限";
             Controls.Add(optionsCard);
 
             resultsCard = new Card();
@@ -66,7 +66,7 @@ namespace DeskZen.Ui
                 check.Label = FriendlyName(root.Path);
                 check.Width = Theme.S(150);
                 check.Checked = root.Enabled;
-                check.CheckedChanged += delegate { PersistRoots(); };
+                check.Click += delegate { PersistRoots(); };
                 optionsCard.Controls.Add(check);
                 rootChecks.Add(check);
                 index++;
@@ -76,7 +76,7 @@ namespace DeskZen.Ui
                 }
             }
 
-            sizeLabel = Caption("最小大小", 8f, Theme.Muted);
+            sizeLabel = Caption("最小体积", 8f, Theme.Muted);
             optionsCard.Controls.Add(sizeLabel);
 
             sizeSegment = OnCard(new Segmented());
@@ -108,6 +108,7 @@ namespace DeskZen.Ui
             rows = new DataList<DupRow>();
             rows.Framed = false;
             rows.RowHeight = Theme.S(52);
+            rows.EmptyIcon = Glyph.Copy;
             rows.EmptyText = "扫描后在这里查看重复文件";
             rows.PaintRow = PaintRow;
             rows.RowClick += delegate
@@ -418,12 +419,12 @@ namespace DeskZen.Ui
             Rectangle check = new Rectangle(bounds.X + Theme.S(10), bounds.Y + (bounds.Height - box) / 2, box, box);
             if (row.Checked)
             {
-                Theme.FillRound(g, check, Theme.S(5), Theme.Accent);
+                Theme.FillRound(g, check, Theme.S(5), Theme.Primary);
                 Theme.Glyph(g, Glyph.Check, 7f, Color.White, check);
             }
             else
             {
-                Theme.StrokeRound(g, check, Theme.S(5), Theme.Border);
+                Theme.StrokeRound(g, check, Theme.S(5), Theme.Dim);
             }
 
             Rectangle content = new Rectangle(bounds.X + Theme.S(38), bounds.Y, bounds.Width - Theme.S(46), bounds.Height);
@@ -446,7 +447,7 @@ namespace DeskZen.Ui
                 return;
             }
             int gap = Theme.S(14);
-            int optionsHeight = Theme.S(238);
+            int optionsHeight = Theme.S(262);
             optionsCard.Bounds = new Rectangle(content.X, content.Y, content.Width, optionsHeight);
             resultsCard.Bounds = new Rectangle(content.X, content.Y + optionsHeight + gap, content.Width, Math.Max(Theme.S(120), content.Height - optionsHeight - gap));
 

@@ -21,7 +21,6 @@ namespace DeskZen.Ui
         private readonly FlatButton btnClearLog;
         private readonly FlatButton btnReindex;
         private readonly FlatButton btnExit;
-        private readonly Label dataHint;
         private readonly Label restoreHint;
         private readonly FlatButton btnReset;
         private readonly AboutView about;
@@ -29,16 +28,16 @@ namespace DeskZen.Ui
         public SettingsPage()
         {
             HeaderTitle = "设置";
-            HeaderSub = "个性化、数据维护与一键恢复初始状态";
+            HeaderSub = "管理启动方式、本地数据和应用设置";
 
             generalCard = new Card();
             generalCard.Title = "通用";
-            generalCard.Subtitle = "外观与启动行为";
+            generalCard.Subtitle = "启动与托盘行为";
             Controls.Add(generalCard);
 
             dataCard = new Card();
             dataCard.Title = "数据与维护";
-            dataCard.Subtitle = "所有数据保存在本地用户目录";
+            dataCard.Subtitle = "本地配置与日志保存在 %AppData%\\DeskZen";
             Controls.Add(dataCard);
 
             restoreCard = new Card();
@@ -48,7 +47,7 @@ namespace DeskZen.Ui
 
             aboutCard = new Card();
             aboutCard.Title = "关于";
-            aboutCard.Subtitle = "轻量、纯净、无捆绑";
+            aboutCard.Subtitle = App.DisplayName;
             Controls.Add(aboutCard);
 
             autoStartLabel = Caption("开机自动启动", 8.5f, Theme.Text);
@@ -76,7 +75,7 @@ namespace DeskZen.Ui
             };
             generalCard.Controls.Add(tray);
 
-            generalHint = Caption("控制中心关闭后程序继续在托盘运行；双击桌面空白处可一键隐藏 / 显示所有分区。", 7.5f, Theme.Dim);
+            generalHint = Caption("关闭控制中心后，DeskZen 仍会在托盘运行。双击托盘图标可重新打开。", 7.5f, Theme.Dim);
             generalCard.Controls.Add(generalHint);
 
             btnOpenData = MakeButton("打开数据目录", Glyph.FolderOpen, BtnKind.Secondary, delegate
@@ -116,8 +115,6 @@ namespace DeskZen.Ui
             });
             dataCard.Controls.Add(btnExit);
 
-            dataHint = Caption("配置与日志位于 %AppData%\\DeskZen，可随时备份或迁移。", 7.5f, Theme.Dim);
-            dataCard.Controls.Add(dataHint);
 
             restoreHint = Caption("将重置所有设置、关闭壁纸轮换与开机自启、恢复上次保存的图标布局，并清空整理记录。此操作不会删除任何文件。", 8f, Theme.Muted);
             restoreCard.Controls.Add(restoreHint);
@@ -178,13 +175,12 @@ namespace DeskZen.Ui
             }
             int gap = Theme.S(14);
             int leftWidth = (content.Width - gap) / 2;
-            int generalHeight = Math.Min(Theme.S(268), content.Height / 2);
+            int generalHeight = Math.Min(Theme.S(284), content.Height / 2 + Theme.S(10));
             generalCard.Bounds = new Rectangle(content.X, content.Y, leftWidth, generalHeight);
             restoreCard.Bounds = new Rectangle(content.X, content.Y + generalHeight + gap, leftWidth, content.Height - generalHeight - gap);
 
-            int dataHeight = Math.Min(Theme.S(288), content.Height / 2);
-            dataCard.Bounds = new Rectangle(content.X + leftWidth + gap, content.Y, content.Width - leftWidth - gap, dataHeight);
-            aboutCard.Bounds = new Rectangle(content.X + leftWidth + gap, content.Y + dataHeight + gap, content.Width - leftWidth - gap, content.Height - dataHeight - gap);
+            dataCard.Bounds = new Rectangle(content.X + leftWidth + gap, content.Y, content.Width - leftWidth - gap, generalHeight);
+            aboutCard.Bounds = new Rectangle(content.X + leftWidth + gap, content.Y + generalHeight + gap, content.Width - leftWidth - gap, content.Height - generalHeight - gap);
 
             Rectangle body = generalCard.Body;
             int y = body.Y;
@@ -201,7 +197,6 @@ namespace DeskZen.Ui
             btnClearLog.Bounds = new Rectangle(dataCard.Body.X, dataCard.Body.Y + Theme.S(44), dataCard.Body.Width, buttonHeight);
             btnReindex.Bounds = new Rectangle(dataCard.Body.X, dataCard.Body.Y + Theme.S(88), dataCard.Body.Width, buttonHeight);
             btnExit.Bounds = new Rectangle(dataCard.Body.X, dataCard.Body.Y + Theme.S(132), dataCard.Body.Width, buttonHeight);
-            dataHint.Bounds = new Rectangle(dataCard.Body.X, dataCard.Body.Y + Theme.S(178), dataCard.Body.Width, Theme.S(18));
 
             Rectangle restoreBody = restoreCard.Body;
             btnReset.Bounds = new Rectangle(restoreBody.X, restoreBody.Bottom - Theme.S(38), restoreBody.Width, Theme.S(38));
@@ -225,7 +220,7 @@ namespace DeskZen.Ui
                 int x = Theme.S(2);
                 int width = Width - Theme.S(4);
                 int y = Theme.S(2);
-                int step = Theme.S(26);
+                int step = Math.Min(Theme.S(34), Height / 5);
 
                 long size = 0;
                 try
@@ -236,7 +231,7 @@ namespace DeskZen.Ui
                 {
                 }
 
-                DrawRow(g, x, y, width, "版本", "v" + App.Version + "  ·  单进程架构");
+                DrawRow(g, x, y, width, "版本", "v" + App.Version);
                 y += step;
                 DrawRow(g, x, y, width, "运行环境", ".NET Framework 4.8（系统自带）");
                 y += step;
@@ -245,27 +240,12 @@ namespace DeskZen.Ui
                 DrawRow(g, x, y, width, "当前内存", (App.Shell != null ? App.Shell.MemoryMb : 0) + " MB");
                 y += step;
                 DrawRow(g, x, y, width, "启动耗时", App.StartupMs + " ms");
-                y += Theme.S(34);
-
-                int pillX = x;
-                string[] pills = new string[] { "无捆绑", "无广告", "无后台进程" };
-                foreach (string text in pills)
-                {
-                    int pillWidth = TextRenderer.MeasureText(text, Theme.F(7.5f)).Width + Theme.S(18);
-                    Rectangle pill = new Rectangle(pillX, y, pillWidth, Theme.S(22));
-                    Theme.FillRound(g, pill, Theme.S(11), Theme.Tint(Theme.Green, Theme.Dark ? 34 : 20));
-                    Theme.DrawText(g, text, Theme.F(7.5f), Theme.Green, pill, ContentAlignment.MiddleCenter);
-                    pillX = pill.Right + Theme.S(8);
-                }
-
-                Theme.DrawText(g, "DeskZen 桌面管家 · 专注桌面整洁与操作效率", Theme.F(7.5f), Theme.Dim,
-                    new Rectangle(x, Height - Theme.S(22), width, Theme.S(18)), ContentAlignment.MiddleLeft);
             }
 
             private static void DrawRow(Graphics g, int x, int y, int width, string key, string value)
             {
-                Theme.DrawText(g, key, Theme.F(8.25f), Theme.Muted, new Rectangle(x, y, Theme.S(72), Theme.S(20)), ContentAlignment.MiddleLeft);
-                Theme.DrawText(g, value, Theme.F(8.25f), Theme.Text, new Rectangle(x + Theme.S(76), y, width - Theme.S(76), Theme.S(20)), ContentAlignment.MiddleLeft);
+                Theme.DrawText(g, key, Theme.F(9.5f), Theme.Muted, new Rectangle(x, y, Theme.S(72), Theme.S(20)), ContentAlignment.MiddleLeft);
+                Theme.DrawText(g, value, Theme.F(9.5f), Theme.Text, new Rectangle(x + Theme.S(76), y, width - Theme.S(76), Theme.S(20)), ContentAlignment.MiddleRight);
             }
         }
     }

@@ -79,9 +79,10 @@ namespace DeskZen.Core
                     BuiltAt = DateTime.Now;
                     building = false;
                 }
-                if (Changed != null)
+                EventHandler changed = Changed;
+                if (changed != null)
                 {
-                    Changed(this, EventArgs.Empty);
+                    changed(this, EventArgs.Empty);
                 }
             });
             thread.IsBackground = true;

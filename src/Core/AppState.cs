@@ -126,7 +126,7 @@ namespace DeskZen
     {
         public const string Name = "DeskZen";
         public const string DisplayName = "DeskZen 桌面管家";
-        public const string Version = "2.1.0";
+        public const string Version = "1.1.0";
 
         public static string DataDir;
         public static string ConfigFile;

@@ -36,14 +36,15 @@ namespace DeskZen.Ui
             Label messageLabel = new Label();
             messageLabel.Text = message;
             messageLabel.ForeColor = Theme.Muted;
-            messageLabel.Font = Theme.F(9f);
+            messageLabel.Font = Theme.F(10f);
+            messageLabel.UseMnemonic = false;
             messageLabel.BackColor = Color.Transparent;
-            int textHeight = TextRenderer.MeasureText(message, Theme.F(9f), new Size(width, 2000), TextFormatFlags.WordBreak).Height;
+            int textHeight = TextRenderer.MeasureText(message, messageLabel.Font, new Size(width, 2000), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
             messageLabel.Bounds = new Rectangle(padding, Theme.S(54), width, Math.Max(Theme.S(24), textHeight + Theme.S(4)));
             Controls.Add(messageLabel);
 
             int buttonTop = messageLabel.Bottom + Theme.S(26);
-            int buttonWidth = Theme.S(96);
+            int buttonWidth = Math.Max(Theme.S(104), TextRenderer.MeasureText(okText, Theme.F(10.5f)).Width + Theme.S(18));
             int buttonHeight = Theme.S(36);
 
             FlatButton primary = new FlatButton();
@@ -70,19 +71,6 @@ namespace DeskZen.Ui
             }
 
             Height = buttonTop + buttonHeight + Theme.S(26);
-            KeyPreview = true;
-            KeyDown += delegate(object sender, KeyEventArgs e)
-            {
-                if (e.KeyCode == Keys.Escape)
-                {
-                    Close();
-                }
-                else if (e.KeyCode == Keys.Enter)
-                {
-                    accepted = true;
-                    Close();
-                }
-            };
         }
 
         protected override CreateParams CreateParams
@@ -97,12 +85,6 @@ namespace DeskZen.Ui
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (keyData == Keys.Enter)
-            {
-                accepted = true;
-                Close();
-                return true;
-            }
             if (keyData == Keys.Escape)
             {
                 Close();
@@ -221,7 +203,7 @@ namespace DeskZen.Ui
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (keyData == Keys.Enter)
+            if (keyData == Keys.Enter && input.Focused)
             {
                 Accept();
                 return true;

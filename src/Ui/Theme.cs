@@ -22,6 +22,7 @@ namespace DeskZen.Ui
         public static Color Muted;
         public static Color Dim;
         public static Color Accent;
+        public static Color Primary;
         public static Color AccentHover;
         public static Color AccentSoft;
         public static Color Green;
@@ -42,21 +43,18 @@ namespace DeskZen.Ui
             Dark = dark;
             if (dark)
             {
-                Bg = Color.FromArgb(14, 16, 21);
-                Sidebar = Color.FromArgb(18, 21, 28);
-                Card = Color.FromArgb(23, 27, 35);
-                CardHover = Color.FromArgb(31, 36, 47);
-                Border = Color.FromArgb(37, 43, 56);
-                Text = Color.FromArgb(232, 236, 244);
-                Muted = Color.FromArgb(148, 158, 178);
-                Dim = Color.FromArgb(100, 109, 126);
-                Accent = Color.FromArgb(92, 140, 255);
-                AccentHover = Color.FromArgb(120, 160, 255);
-                AccentSoft = Color.FromArgb(34, 47, 76);
+                Bg = Color.FromArgb(16, 19, 27);
+                Sidebar = Color.FromArgb(21, 25, 35);
+                Card = Color.FromArgb(27, 32, 44);
+                CardHover = Color.FromArgb(37, 44, 59);
+                Border = Color.FromArgb(44, 51, 67);
+                Text = Color.FromArgb(241, 244, 252);
+                Muted = Color.FromArgb(175, 185, 207);
+                Dim = Color.FromArgb(140, 152, 176);
                 Green = Color.FromArgb(62, 213, 152);
                 Red = Color.FromArgb(255, 107, 107);
                 Amber = Color.FromArgb(245, 184, 74);
-                Input = Color.FromArgb(16, 19, 25);
+                Input = Color.FromArgb(19, 23, 33);
                 Elevated = Color.FromArgb(29, 34, 44);
             }
             else
@@ -67,23 +65,20 @@ namespace DeskZen.Ui
                 CardHover = Color.FromArgb(240, 243, 249);
                 Border = Color.FromArgb(226, 231, 240);
                 Text = Color.FromArgb(27, 32, 48);
-                Muted = Color.FromArgb(108, 118, 138);
-                Dim = Color.FromArgb(154, 162, 178);
-                Accent = Color.FromArgb(47, 107, 255);
-                AccentHover = Color.FromArgb(28, 88, 235);
-                AccentSoft = Color.FromArgb(232, 239, 255);
-                Green = Color.FromArgb(22, 163, 116);
-                Red = Color.FromArgb(224, 72, 72);
-                Amber = Color.FromArgb(198, 138, 22);
+                Muted = Color.FromArgb(80, 94, 119);
+                Dim = Color.FromArgb(102, 116, 139);
+                Green = Color.FromArgb(10, 131, 97);
+                Red = Color.FromArgb(193, 47, 69);
+                Amber = Color.FromArgb(170, 98, 8);
                 Input = Color.FromArgb(246, 248, 252);
                 Elevated = Color.FromArgb(255, 255, 255);
             }
             AccentKey = string.IsNullOrEmpty(accent) ? "blue" : accent;
             Accent = Palette.Accent(AccentKey, Dark);
-            AccentHover = Mix(Accent, Dark ? Color.White : Color.Black, Dark ? 0.14f : 0.12f);
+            Primary = Palette.Accent(AccentKey, false);
+            AccentHover = Mix(Primary, Color.Black, 0.1f);
             // 强调色的浅色底：以卡片/背景色为主、少量强调色，保证上面的强调色文字可读
-            AccentSoft = Mix(Dark ? Card : Color.White, Accent, Dark ? 0.24f : 0.14f);
-            FontCache.Clear();
+            AccentSoft = Mix(Dark ? Card : Color.White, Accent, Dark ? 0.16f : 0.09f);
         }
 
         public static string AccentKey = "blue";
@@ -112,7 +107,7 @@ namespace DeskZen.Ui
         public static void SetupGraphics(Graphics g)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         }
 
@@ -121,24 +116,38 @@ namespace DeskZen.Ui
             return value * Scale;
         }
 
+        private static readonly string UiFont = FindUiFont();
+
+        private static string FindUiFont()
+        {
+            // 缺少微软雅黑时，GDI+ 会静默回退到不含中文字形的 Microsoft Sans Serif。
+            foreach (string name in new[] { "Microsoft YaHei UI", "DengXian", "Microsoft JhengHei UI" })
+            {
+                using (Font font = new Font(name, 10))
+                {
+                    if (font.Name != "Microsoft Sans Serif")
+                        return font.Name;
+                }
+            }
+            return "Segoe UI";
+        }
+
         public static Font F(float size, bool bold)
         {
-            string key = size.ToString("0.##") + (bold ? "b" : "n");
-            Font f;
-            if (FontCache.TryGetValue(key, out f))
+            return CachedFont(UiFont, size, bold);
+        }
+
+        private static Font CachedFont(string family, float size, bool bold)
+        {
+            float pixels = SF(size * 4f / 3f);
+            string key = family + pixels.ToString("0.##") + (bold ? "b" : "n");
+            Font font;
+            if (!FontCache.TryGetValue(key, out font))
             {
-                return f;
+                font = new Font(family, pixels, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+                FontCache[key] = font;
             }
-            try
-            {
-                f = new Font("Microsoft YaHei UI", size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Point);
-            }
-            catch
-            {
-                f = new Font(FontFamily.GenericSansSerif, size, bold ? FontStyle.Bold : FontStyle.Regular);
-            }
-            FontCache[key] = f;
-            return f;
+            return font;
         }
 
         public static Font F(float size)
@@ -148,22 +157,7 @@ namespace DeskZen.Ui
 
         public static Font Ico(float size)
         {
-            string key = "ico" + size.ToString("0.##");
-            Font f;
-            if (FontCache.TryGetValue(key, out f))
-            {
-                return f;
-            }
-            try
-            {
-                f = new Font(IconFontName, size, FontStyle.Regular, GraphicsUnit.Point);
-            }
-            catch
-            {
-                f = new Font(FontFamily.GenericSansSerif, size);
-            }
-            FontCache[key] = f;
-            return f;
+            return CachedFont(IconFontName, size, false);
         }
 
         private static string iconFontName = "";
@@ -342,6 +336,7 @@ namespace DeskZen.Ui
     /// <summary>Segoe MDL2 Assets 图标字符。</summary>
     internal static class Glyph
     {
+        public const string History = "\uE81C";
         public const string Home = "\uE80F";
         public const string Settings = "\uE713";
         public const string Search = "\uE721";
@@ -385,6 +380,7 @@ namespace DeskZen.Ui
         public const string Filter = "\uE71C";
         public const string More = "\uE712";
         public const string Eye = "\uE890";
+        public const string Hide = "\uED1A";
         public const string Palette = "\uE790";
     }
 }

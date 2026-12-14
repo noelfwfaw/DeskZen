@@ -20,11 +20,11 @@ namespace DeskZen.Ui
         public FencesPage()
         {
             HeaderTitle = "桌面分区";
-            HeaderSub = "像 Fences 一样，把桌面图标按分区归组，双击桌面空白处一键隐藏";
+            HeaderSub = "将图标拖入分区即可归组，文件位置保持不变";
 
             card = new Card();
             card.Title = "分区列表";
-            card.Subtitle = "分区直接显示在桌面上，可拖动、折叠、缩放";
+            card.Subtitle = "双击切换显示状态，右键重命名或折叠";
             Controls.Add(card);
 
             btnNew = MakeButton("新建分区", Glyph.Add, BtnKind.Primary, delegate
@@ -52,7 +52,7 @@ namespace DeskZen.Ui
             btnShowAll.Font = Theme.F(8.5f);
             card.Controls.Add(btnShowAll);
 
-            btnHideAll = MakeButton("隐藏全部", Glyph.Eye, BtnKind.Ghost, delegate
+            btnHideAll = MakeButton("隐藏全部", Glyph.Hide, BtnKind.Ghost, delegate
             {
                 if (App.Fences != null)
                 {
@@ -70,6 +70,7 @@ namespace DeskZen.Ui
             list = new DataList<FenceInfo>();
             list.Framed = false;
             list.RowHeight = Theme.S(54);
+            list.EmptyIcon = Glyph.Grid;
             list.EmptyText = "还没有分区，点击“新建分区”开始";
             list.PaintRow = PaintFence;
             list.ItemActivated += delegate
@@ -86,7 +87,7 @@ namespace DeskZen.Ui
 
             hideIcons = OnCard(new CheckX());
             hideIcons.Label = "隐藏系统桌面图标（只保留分区）";
-            hideIcons.CheckedChanged += delegate
+            hideIcons.Click += delegate
             {
                 if (App.Fences != null)
                 {
@@ -96,7 +97,7 @@ namespace DeskZen.Ui
             };
             card.Controls.Add(hideIcons);
 
-            hint = Caption("在桌面上把图标拖进分区即可归组（不会移动文件）；双击分区标题可折叠；双击桌面空白处一键隐藏 / 显示。", 7.5f, Theme.Dim);
+            hint = Caption("双击桌面空白处可显示或隐藏所有分区，双击分区标题可折叠。", 7.5f, Theme.Dim);
             card.Controls.Add(hint);
 
             LayoutHere();

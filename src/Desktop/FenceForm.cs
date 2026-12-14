@@ -67,7 +67,7 @@ namespace DeskZen.Desktop
             DoubleBuffered = true;
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             AllowDrop = true;
-            MinimumSize = new Size(Theme.S(220), Theme.S(90));
+            MinimumSize = new Size(Theme.S(220), Theme.S(44));
             Bounds = new Rectangle(info.X, info.Y, info.Width, info.Height);
 
             LayoutHere();
@@ -163,10 +163,10 @@ namespace DeskZen.Desktop
 
         private void LayoutHere()
         {
-            int titleHeight = Theme.S(40);
+            int titleHeight = Theme.S(44);
             titleRect = new Rectangle(0, 0, Width, titleHeight);
-            collapseRect = new Rectangle(Width - Theme.S(34), Theme.S(9), Theme.S(22), Theme.S(22));
-            menuRect = new Rectangle(Width - Theme.S(62), Theme.S(9), Theme.S(22), Theme.S(22));
+            collapseRect = new Rectangle(Width - Theme.S(37), Theme.S(8), Theme.S(28), Theme.S(28));
+            menuRect = new Rectangle(Width - Theme.S(67), Theme.S(8), Theme.S(28), Theme.S(28));
             contentRect = new Rectangle(Theme.S(8), titleHeight + Theme.S(4), Math.Max(0, Width - Theme.S(16)), Math.Max(0, Height - titleHeight - Theme.S(10)));
         }
 
@@ -209,7 +209,8 @@ namespace DeskZen.Desktop
             int gap = Theme.S(2);
             int column = index % columns;
             int row = index / columns;
-            return new Rectangle(contentRect.X + column * (ItemWidth + gap), contentRect.Y + row * (ItemHeight + gap) - scroll, ItemWidth, ItemHeight);
+            int cell = (contentRect.Width + gap) / columns;
+            return new Rectangle(contentRect.X + column * cell, contentRect.Y + row * (ItemHeight + gap) - scroll, cell - gap, ItemHeight);
         }
 
         private int HitItem(Point point)
@@ -241,6 +242,27 @@ namespace DeskZen.Desktop
             }
         }
 
+        internal static void DrawHeader(Graphics g, Rectangle area, string name, int count, bool auto, bool collapsed)
+        {
+            Color ink = Color.FromArgb(239, 243, 252);
+            Color secondary = Color.FromArgb(182, 195, 217);
+            Color accent = Palette.Accent(Theme.AccentKey, true);
+            Theme.Glyph(g, auto ? Glyph.Grid : Glyph.Folder, 11f, accent,
+                new Rectangle(area.X + Theme.S(12), area.Y, Theme.S(20), area.Height));
+            int x = area.X + Theme.S(39);
+            int right = area.Right - Theme.S(72);
+            string number = count.ToString();
+            int width = (int)g.MeasureString(number, Theme.F(8.5f)).Width + Theme.S(13);
+            int titleWidth = Math.Min(right - x - width - Theme.S(8), (int)g.MeasureString(name, Theme.F(10.5f, true)).Width + 1);
+            Theme.DrawText(g, name, Theme.F(10.5f, true), ink, new Rectangle(x, area.Y, titleWidth, area.Height), ContentAlignment.MiddleLeft);
+            Rectangle badge = new Rectangle(x + titleWidth + Theme.S(8), area.Y + (area.Height - Theme.S(20)) / 2, width, Theme.S(20));
+            Theme.FillRound(g, badge, Theme.S(10), Theme.Tint(accent, 35));
+            Theme.DrawText(g, number, Theme.F(8.5f), accent, badge, ContentAlignment.MiddleCenter);
+            Theme.Glyph(g, Glyph.More, 11f, secondary, new Rectangle(area.Right - Theme.S(67), area.Y, Theme.S(28), area.Height));
+            Theme.Glyph(g, collapsed ? Glyph.ChevronDown : Glyph.ChevronUp, 9f, secondary,
+                new Rectangle(area.Right - Theme.S(37), area.Y, Theme.S(28), area.Height));
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Theme.SetupGraphics(e.Graphics);
@@ -261,21 +283,11 @@ namespace DeskZen.Desktop
                 }
             }
 
-            // 标题栏
-            Color titleFill = Theme.Mix(BackColor, Color.White, info.Auto ? 0.035f : 0.06f);
-            Theme.FillRound(g, new Rectangle(0, 0, Width, Theme.S(40)), radiusPx, titleFill);
-            Theme.FillRound(g, new Rectangle(0, Theme.S(22), Width, Theme.S(18)), 0, titleFill);
-
-            Theme.DrawText(g, info.Name, Theme.F(9.5f, true), Color.FromArgb(240, 244, 250),
-                new Rectangle(Theme.S(14), Theme.S(7), Width - Theme.S(74), Theme.S(16)), ContentAlignment.MiddleLeft);
-            Theme.DrawText(g, items.Count + " 个项目", Theme.F(7.25f), Color.FromArgb(156, 167, 186),
-                new Rectangle(Theme.S(14), Theme.S(22), Width - Theme.S(74), Theme.S(14)), ContentAlignment.MiddleLeft);
-
-            Theme.Glyph(g, info.Collapsed ? Glyph.ChevronDown : Glyph.ChevronUp, 7.5f, Color.FromArgb(188, 198, 216), collapseRect);
-            Theme.Glyph(g, Glyph.More, 8f, Color.FromArgb(168, 178, 196), menuRect);
-            using (Pen pen = new Pen(Color.FromArgb(48, 56, 70)))
+            DrawHeader(g, titleRect, info.Name, items.Count, info.Auto, info.Collapsed);
+            if (!info.Collapsed)
             {
-                g.DrawLine(pen, Theme.S(10), Theme.S(40), Width - Theme.S(10), Theme.S(40));
+                using (Pen pen = new Pen(Color.FromArgb(32, Color.White)))
+                    g.DrawLine(pen, Theme.S(14), titleRect.Bottom, Width - Theme.S(14), titleRect.Bottom);
             }
 
             if (info.Collapsed)
@@ -285,9 +297,11 @@ namespace DeskZen.Desktop
 
             if (items.Count == 0)
             {
-                Theme.Glyph(g, Glyph.Folder, 16f, Color.FromArgb(96, 106, 124), new Rectangle(0, Height / 2 - Theme.S(30), Width, Theme.S(30)));
+                int center = contentRect.Top + contentRect.Height / 2;
+                if (contentRect.Height >= Theme.S(54))
+                    Theme.Glyph(g, Glyph.Folder, 16f, Color.FromArgb(147, 162, 190), new Rectangle(0, center - Theme.S(28), Width, Theme.S(28)));
                 Theme.DrawText(g, dropHighlight ? "松开即可加入分区" : (info.Auto ? "桌面已清空" : "把桌面图标拖到这里"),
-                    Theme.F(8f), Color.FromArgb(120, 130, 148), new Rectangle(Theme.S(10), Height / 2, Width - Theme.S(20), Theme.S(20)), ContentAlignment.MiddleCenter);
+                    Theme.F(9f), Color.FromArgb(178, 190, 212), new Rectangle(Theme.S(10), center, Width - Theme.S(20), Theme.S(20)), ContentAlignment.MiddleCenter);
                 return;
             }
 
@@ -304,7 +318,7 @@ namespace DeskZen.Desktop
                     }
                     if (i == hover)
                     {
-                        Theme.FillRound(g, new Rectangle(rect.X + Theme.S(2), rect.Y + Theme.S(4), rect.Width - Theme.S(4), rect.Height - Theme.S(6)), Theme.S(8), Color.FromArgb(48, 62, 90));
+                        Theme.FillRound(g, new Rectangle(rect.X + Theme.S(2), rect.Y + Theme.S(4), rect.Width - Theme.S(4), rect.Height - Theme.S(6)), Theme.S(8), Theme.Tint(Palette.Accent(Theme.AccentKey, true), 42));
                     }
                     FenceItem item = items[i];
                     int iconSize = Theme.S(32);
@@ -320,8 +334,8 @@ namespace DeskZen.Desktop
                         Theme.Glyph(g, item.IsFolder ? Glyph.Folder : Glyph.Document, 11f, Color.FromArgb(180, 190, 206), iconRect);
                     }
                     Rectangle labelRect = new Rectangle(rect.X + Theme.S(3), rect.Y + Theme.S(44), rect.Width - Theme.S(6), Theme.S(32));
-                    TextRenderer.DrawText(g, item.Name, Theme.F(7.5f), labelRect, Color.FromArgb(228, 233, 242),
-                        TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.NoPrefix);
+                    TextRenderer.DrawText(g, item.Name, Theme.F(8.5f), labelRect, Color.FromArgb(228, 233, 242),
+                        TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
                 }
             }
             finally
@@ -567,6 +581,10 @@ namespace DeskZen.Desktop
             if (edgeZone != 0)
             {
                 Cursor = ZoneCursor(edgeZone);
+            }
+            else if (menuRect.Contains(e.Location) || collapseRect.Contains(e.Location))
+            {
+                Cursor = Cursors.Hand;
             }
             else if (titleRect.Contains(e.Location))
             {

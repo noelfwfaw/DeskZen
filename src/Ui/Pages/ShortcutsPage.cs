@@ -24,11 +24,11 @@ namespace DeskZen.Ui
         public ShortcutsPage()
         {
             HeaderTitle = "快捷访问";
-            HeaderSub = "把常去的文件夹固定在桌面管家里，双击即可直达";
+            HeaderSub = "固定常用文件夹，双击即可打开";
 
             card = new Card();
             card.Title = "我的文件夹";
-            card.Subtitle = "支持拖拽文件夹到此处添加";
+            card.Subtitle = "也可以将文件夹拖到这里";
             Controls.Add(card);
 
             btnAdd = MakeButton("添加文件夹", Glyph.Add, BtnKind.Primary, delegate { AddFolder(); });
@@ -36,7 +36,7 @@ namespace DeskZen.Ui
             btnAdd.Font = Theme.F(8.5f);
             card.Controls.Add(btnAdd);
 
-            hint = Caption("双击打开文件夹 · 右键可移除 · 可重复添加不同目录", 7.5f, Theme.Dim);
+            hint = Caption("右键可移除快捷方式，原文件夹不受影响。", 7.5f, Theme.Dim);
             card.Controls.Add(hint);
 
             grid = new TileGrid<FolderTile>();
@@ -185,8 +185,8 @@ namespace DeskZen.Ui
             Theme.FillRound(g, icon, Theme.S(12), Theme.Tint(Theme.Accent, Theme.Dark ? 34 : 20));
             Theme.Glyph(g, Glyph.Folder, 15f, Theme.Accent, icon);
 
-            Theme.DrawText(g, SafeName(item.Path), Theme.F(9f), Theme.Text, new Rectangle(tile.X + Theme.S(10), tile.Y + Theme.S(64), tile.Width - Theme.S(20), Theme.S(20)), ContentAlignment.MiddleCenter);
-            Theme.DrawText(g, item.Items + " 个项目", Theme.F(7.5f), Theme.Muted, new Rectangle(tile.X + Theme.S(10), tile.Y + Theme.S(84), tile.Width - Theme.S(20), Theme.S(16)), ContentAlignment.MiddleCenter);
+            Theme.DrawText(g, SafeName(item.Path), Theme.F(10f), Theme.Text, new Rectangle(tile.X + Theme.S(10), tile.Y + Theme.S(64), tile.Width - Theme.S(20), Theme.S(20)), ContentAlignment.MiddleCenter);
+            Theme.DrawText(g, item.Items + " 个项目", Theme.F(8.5f), Theme.Muted, new Rectangle(tile.X + Theme.S(10), tile.Y + Theme.S(84), tile.Width - Theme.S(20), Theme.S(16)), ContentAlignment.MiddleCenter);
         }
 
         private static string SafeName(string path)

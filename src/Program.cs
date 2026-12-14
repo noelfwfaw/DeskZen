@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Threading;
 using System.Windows.Forms;
 
+[assembly: System.Reflection.AssemblyVersion(DeskZen.App.Version)]
+
 namespace DeskZen
 {
     internal static class Program

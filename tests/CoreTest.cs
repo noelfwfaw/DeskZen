@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using DeskZen;
 using DeskZen.Core;
+using DeskZen.Desktop;
 
 /// <summary>核心逻辑自检（不触碰真实桌面）：归类、撤销、去重、搜索、壁纸枚举。</summary>
 internal static class CoreTest
@@ -23,6 +26,79 @@ internal static class CoreTest
             failed++;
             Console.WriteLine("FAIL  " + name);
         }
+    }
+
+    private static void CheckFences(string root, string desktop)
+    {
+        string settings = Path.Combine(root, "fences.json");
+        File.WriteAllText(settings, "{\"Fences\":[{\"Name\":\"工作\",\"Auto\":false}]}");
+        AppConfig original = App.Config;
+        App.Config = ConfigStore.Load(settings);
+        App.Normalize();
+        AppConfig config = App.Config;
+        App.Config = original;
+        FenceInfo work = config.Fences[0];
+        Check(!work.Auto && !config.GroupFencesByType && config.Fences.Count == 2, "旧配置保留手动分区，默认不分类");
+
+        Rectangle area = new Rectangle(-1600, -50, 1600, 950);
+        work.X = -420;
+        work.Y = 0;
+        work.Paths.Add(Path.Combine(desktop, "销售数据.CSV"));
+        Rectangle before = work.Bounds;
+        List<string> paths = Directory.GetFiles(desktop).ToList();
+        paths.Add(desktop);
+        config.GroupFencesByType = true;
+        List<FenceInfo> active = FenceLayout.Group(config, paths, area);
+        Check(active.Contains(work) && work.Bounds == before && !active.Exists(f => f.Category == "表格")
+            && active.Where(f => f.Auto).Sum(f => f.AutoPaths.Count) == paths.Count - 1, "优先保留手动归组，不重复显示");
+        Check(active.Exists(f => f.Category == "文件夹") && active.Exists(f => f.Category == "快捷方式")
+            && active.Exists(f => f.Category == "图片"), "文件夹、快捷方式和图片自动分区");
+        Check(active.All(f => area.Contains(f.Bounds) && !active.Any(other => other != f && other.Bounds.IntersectsWith(f.Bounds))),
+            "负坐标屏幕自动避开手动分区");
+
+        FenceInfo photos = active.Find(f => f.Category == "图片");
+        photos.Name = "相册";
+        Rectangle photoBounds = photos.Bounds;
+        string image = Path.Combine(desktop, "第二张.JPG");
+        paths.Add(image);
+        active = FenceLayout.Group(config, paths, area);
+        Check(photos.AutoPaths.Count == 2 && photos.Bounds == photoBounds && active.Contains(photos), "新增同类文件，保留分类位置与名称");
+        ConfigStore.Save(settings, config);
+        config = ConfigStore.Load(settings);
+        active = FenceLayout.Group(config, paths, area);
+        Check(!File.ReadAllText(settings).Contains("第二张") && active.Exists(f => f.Name == "相册" && f.Bounds == photoBounds
+            && f.AutoPaths.Count == 2), "仅保存类别设置，重启后重新归类");
+
+        paths.RemoveAll(path => FileKind.Category(Path.GetExtension(path)) == "图片");
+        paths.Add(Path.Combine(desktop, "新建.zip"));
+        active = FenceLayout.Group(config, paths, area);
+        Check(!active.Exists(f => f.Category == "图片") && active.Exists(f => f.Category == "压缩包"), "隐藏空类别并补充新类别");
+        paths.Add(image);
+        active = FenceLayout.Group(config, paths, area);
+        Check(active.Exists(f => f.Name == "相册") && active.All(f => !active.Any(o => o != f && o.Bounds.IntersectsWith(f.Bounds))),
+            "类别再次出现时避免重叠");
+        Check(FenceLayout.Arrange(active, area, null) && active.All(f => area.Contains(f.Bounds) && f.Width == active[0].Width
+            && f.Height == active[0].Height && !active.Any(o => o != f && o.Bounds.IntersectsWith(f.Bounds))), "一键排版等宽等高、不重叠");
+        Rectangle[] positions = active.Select(f => f.Bounds).ToArray();
+        Check(!FenceLayout.Arrange(active, new Rectangle(0, 0, 300, 200), null)
+            && positions.SequenceEqual(active.Select(f => f.Bounds)), "屏幕空间不足不改写布局");
+        config.GroupFencesByType = false;
+        active = FenceLayout.Group(config, paths, area);
+        Check(active.Count == 2 && active[0].AutoPaths.Count == paths.Count - 1 && active[1].Paths.Count == 1, "关闭分类后恢复汇总和手动分区");
+
+        config = new AppConfig { GroupFencesByType = true };
+        config.Fences.Add(new FenceInfo { Auto = true });
+        Rectangle small = new Rectangle(0, 0, 920, 720);
+        active = FenceLayout.Group(config, new[] { "a.txt", "b.png", "c.csv", "d.zip" }, small);
+        int width = active[0].Width;
+        active = FenceLayout.Group(config, new[] { "a.txt", "b.png", "c.csv", "d.zip", "e.mp4" }, small);
+        Check(active != null && active.Count == 5 && active.All(f => f.Width < width && small.Contains(f.Bounds)),
+            "新类别没有空位时压缩本屏自动分区");
+
+        Rectangle start = new Rectangle(10, 20, 400, 320);
+        Rectangle resized = FenceForm.ResizeBounds(start, 5, 600, 600);
+        Check(resized.Right == start.Right && resized.Bottom == start.Bottom && resized.Size == new Size(220, 120)
+            && FenceForm.ResizeBounds(start, 10, 75, 16) == new Rectangle(10, 20, 475, 336), "四角缩放保持对边位置和最小尺寸");
     }
 
     private static void Main()
@@ -102,6 +178,7 @@ internal static class CoreTest
 
         int filesBefore = Directory.GetFiles(desktop).Length;
         Check(filesBefore >= 4, "测试目录文件数量正确");
+        CheckFences(root, desktop);
 
         try
         {

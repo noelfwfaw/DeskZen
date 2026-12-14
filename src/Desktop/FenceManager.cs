@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
@@ -35,10 +36,7 @@ namespace DeskZen.Desktop
         {
             this.shell = shell;
 
-            foreach (FenceInfo info in App.Config.Fences)
-            {
-                AddForm(info, info.Visible);
-            }
+            RefreshAll();
 
             ApplyDesktopIcons(App.Config.DesktopIconsHidden);
 
@@ -57,6 +55,7 @@ namespace DeskZen.Desktop
             debounce.Interval = 600;
             debounce.Tick += delegate
             {
+                if (forms.Exists(f => f.Interacting)) return;
                 debounce.Stop();
                 RefreshAll();
             };
@@ -98,10 +97,7 @@ namespace DeskZen.Desktop
             InstallHook();
         }
 
-        public IList<FenceInfo> Fences
-        {
-            get { return App.Config.Fences; }
-        }
+        public List<FenceInfo> Fences { get; private set; }
 
         public bool AllHidden
         {
@@ -121,93 +117,28 @@ namespace DeskZen.Desktop
             topmostActive = true;
         }
 
-        private FenceForm AddForm(FenceInfo info, bool visible)
+        private void AddForm(FenceInfo info)
         {
             FenceForm form = new FenceForm(info, this);
             forms.Add(form);
-            if (visible && !allHidden && !suppressed)
+            if (info.Visible && !allHidden && !suppressed)
             {
                 ShowOnDesktop(form);
             }
-            return form;
         }
 
         private FenceForm Find(FenceInfo info)
         {
-            foreach (FenceForm form in forms)
-            {
-                if (form.Info == info)
-                {
-                    return form;
-                }
-            }
-            return null;
-        }
-
-        /// <summary>读取分区内容（带图标），供分区窗口绘制。</summary>
-        public List<FenceItem> LoadItems(FenceInfo info)
-        {
-            List<FenceItem> result = new List<FenceItem>();
-            if (info.Auto)
-            {
-                HashSet<string> assigned = AssignedPaths();
-                foreach (string path in EnumerateDesktop())
-                {
-                    if (!assigned.Contains(path))
-                    {
-                        result.Add(CreateItem(path));
-                    }
-                }
-            }
-            else
-            {
-                foreach (string path in info.Paths)
-                {
-                    if (File.Exists(path) || Directory.Exists(path))
-                    {
-                        result.Add(CreateItem(path));
-                    }
-                }
-            }
-            result.Sort(delegate(FenceItem a, FenceItem b)
-            {
-                if (a.IsFolder != b.IsFolder)
-                {
-                    return a.IsFolder ? -1 : 1;
-                }
-                return string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
-            });
-            return result;
+            return forms.Find(form => form.Info == info);
         }
 
         public int CountItems(FenceInfo info)
         {
-            int count = 0;
-            if (info.Auto)
-            {
-                HashSet<string> assigned = AssignedPaths();
-                foreach (string path in EnumerateDesktop())
-                {
-                    if (!assigned.Contains(path))
-                    {
-                        count++;
-                    }
-                }
-            }
-            else
-            {
-                foreach (string path in info.Paths)
-                {
-                    if (File.Exists(path) || Directory.Exists(path))
-                    {
-                        count++;
-                    }
-                }
-            }
-            return count;
+            FenceForm form = Find(info);
+            return form == null ? 0 : form.ItemCount;
         }
 
-        private static FenceItem CreateItem(string path)
+        internal static FenceItem CreateItem(string path)
         {
             FenceItem item = new FenceItem();
             item.Path = path;
@@ -217,7 +148,7 @@ namespace DeskZen.Desktop
                 item.Name = path;
             }
             item.IsFolder = Directory.Exists(path);
-            item.Icon = Native.GetIcon(path, 32);
+            item.Icon = Native.GetIcon(path, Theme.S(32));
             return item;
         }
 
@@ -268,24 +199,7 @@ namespace DeskZen.Desktop
             return list;
         }
 
-        private static HashSet<string> AssignedPaths()
-        {
-            HashSet<string> assigned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (FenceInfo fence in App.Config.Fences)
-            {
-                if (fence.Auto)
-                {
-                    continue;
-                }
-                foreach (string path in fence.Paths)
-                {
-                    assigned.Add(path);
-                }
-            }
-            return assigned;
-        }
-
-        /// <summary>把文件加入分区（虚拟归组，不移动文件）。拖到“桌面文件”分区等于取消归组。</summary>
+        /// <summary>手动归组不移动文件。拖回自动分区时恢复原有的分类规则。</summary>
         public void AssignPaths(FenceInfo target, string[] paths)
         {
             if (paths == null || paths.Length == 0)
@@ -309,7 +223,7 @@ namespace DeskZen.Desktop
             }
             Save();
             RefreshAll();
-            ShowToast(target.Auto ? "已取消分组，文件仍在桌面" : "已加入分区“" + target.Name + "”");
+            ShowToast(target.Auto ? "已取消手动归组" : "已加入分区“" + target.Name + "”");
         }
 
         public void RemoveFromFence(FenceInfo info, string path)
@@ -337,10 +251,10 @@ namespace DeskZen.Desktop
             info.Height = Theme.S(340);
             info.X = Math.Max(area.Left + Theme.S(40), area.Left + Theme.S(60) + (index % 4) * Theme.S(40));
             info.Y = Math.Max(area.Top + Theme.S(60), area.Top + Theme.S(110) + (index % 4) * Theme.S(36));
+            FenceLayout.Arrange(new List<FenceInfo> { info }, area, Fences);
             App.Config.Fences.Add(info);
-            AddForm(info, true);
+            RefreshAll();
             Save();
-            shell.UpdateTrayState();
             ShowToast("已创建“" + info.Name + "”，可拖入图标");
             return info;
         }
@@ -351,17 +265,9 @@ namespace DeskZen.Desktop
             {
                 return;
             }
-            FenceForm form = Find(info);
-            if (form != null)
-            {
-                forms.Remove(form);
-                form.Close();
-                form.Dispose();
-            }
             App.Config.Fences.Remove(info);
             Save();
             RefreshAll();
-            shell.UpdateTrayState();
             ShowToast("分区已删除，文件仍保留在桌面");
         }
 
@@ -386,10 +292,9 @@ namespace DeskZen.Desktop
             FenceForm form = Find(info);
             if (form != null)
             {
-                if (visible && !allHidden)
+                if (visible && !allHidden && !suppressed)
                 {
-                    form.Show();
-                    form.BringToFront();
+                    ShowOnDesktop(form);
                 }
                 else
                 {
@@ -414,14 +319,14 @@ namespace DeskZen.Desktop
             SetAllVisible(allHidden);
         }
 
-        public void SetAllVisible(bool visible)
+        public void SetAllVisible(bool visible, bool includeHidden = false)
         {
             allHidden = !visible;
             foreach (FenceForm form in forms)
             {
-                if (visible && form.Info.Visible)
+                if (includeHidden) form.Info.Visible = visible;
+                if (visible && form.Info.Visible && !suppressed)
                 {
-                    form.RefreshItems();
                     ShowOnDesktop(form);
                 }
                 else
@@ -429,6 +334,7 @@ namespace DeskZen.Desktop
                     form.Hide();
                 }
             }
+            if (includeHidden) Save();
             shell.UpdateTrayState();
         }
 
@@ -449,12 +355,62 @@ namespace DeskZen.Desktop
             }
         }
 
+        public void SetGrouping(bool enabled)
+        {
+            App.Config.GroupFencesByType = enabled;
+            RefreshAll();
+            Save();
+        }
+
+        public void ArrangeFences()
+        {
+            int count = 0;
+            foreach (var screen in Fences.Where(f => f.Visible).GroupBy(f => Screen.FromRectangle(f.Bounds).WorkingArea))
+            {
+                List<FenceInfo> group = screen.ToList();
+                if (!FenceLayout.Arrange(group, screen.Key, null)) continue;
+                foreach (FenceInfo info in group) Find(info).Bounds = info.Bounds;
+                count += group.Count;
+            }
+            if (count > 0) Save();
+            ShowToast(count < Fences.Count(f => f.Visible) ? "部分屏幕空间不足，已保留该屏幕的布局" : "已对齐 " + count + " 个分区");
+            shell.UpdateTrayState();
+        }
+
         public void RefreshAll()
         {
-            foreach (FenceForm form in forms)
+            AppConfig config = App.Config;
+            int cached = config.CategoryFences.Count;
+            IEnumerable<string> desktop = EnumerateDesktop();
+            Rectangle area = Screen.FromRectangle(config.Fences.Find(f => f.Auto).Bounds).WorkingArea;
+            Fences = FenceLayout.Group(config, desktop, area);
+            if (Fences == null)
             {
-                form.RefreshItems();
+                config.GroupFencesByType = false;
+                Fences = FenceLayout.Group(config, desktop, area);
+                Save();
+                ShowToast("没有足够空位，已恢复桌面文件汇总。可先排版再开启分类");
             }
+            else if (cached != config.CategoryFences.Count) Save();
+
+            for (int i = forms.Count - 1; i >= 0; i--)
+            {
+                if (Fences.Contains(forms[i].Info)) continue;
+                forms[i].Dispose();
+                forms.RemoveAt(i);
+            }
+            foreach (FenceInfo info in Fences)
+            {
+                FenceForm form = Find(info);
+                if (form == null) AddForm(info);
+                else
+                {
+                    if (info.Category != null && !form.Interacting && form.Bounds != info.Bounds)
+                        form.Bounds = info.Bounds;
+                    form.RefreshItems();
+                }
+            }
+            shell.UpdateTrayState();
         }
 
         public void ApplyAppearance()
@@ -519,10 +475,7 @@ namespace DeskZen.Desktop
                 }
                 forms.Clear();
                 hostHandle = FindDesktopHost();
-                foreach (FenceInfo info in App.Config.Fences)
-                {
-                    AddForm(info, info.Visible);
-                }
+                RefreshAll();
             }
             catch
             {
@@ -531,7 +484,7 @@ namespace DeskZen.Desktop
 
         public void RestoreFromShowDesktop(FenceForm form)
         {
-            if (disposed || allHidden || !form.Info.Visible)
+            if (disposed || suppressed || allHidden || form.IsDisposed || !form.Info.Visible)
             {
                 return;
             }
@@ -541,7 +494,7 @@ namespace DeskZen.Desktop
 
         private void EnsureOnDesktop()
         {
-            if (disposed)
+            if (disposed || forms.Exists(f => f.Interacting))
             {
                 return;
             }
@@ -556,25 +509,13 @@ namespace DeskZen.Desktop
                 ApplyTopmost(false);
                 return;
             }
+            ApplyTopmost(true);
             foreach (FenceForm form in forms)
             {
-                if (!form.Info.Visible)
-                {
-                    continue;
-                }
-                if (form.WindowState == FormWindowState.Minimized)
-                {
-                    form.WindowState = FormWindowState.Normal;
-                }
-                if (!Native.IsWindowVisible(form.Handle))
-                {
-                    form.Show();
-                    form.RefreshItems();
-                }
-                Native.ShowWindow(form.Handle, 4); // SW_SHOWNOACTIVATE
-                Native.SetWindowPos(form.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); // HWND_TOPMOST
+                if (!form.Info.Visible) continue;
+                if (form.WindowState == FormWindowState.Minimized || !Native.IsWindowVisible(form.Handle))
+                    RestoreFromShowDesktop(form);
             }
-            topmostActive = true;
         }
 
         private void ApplyTopmost(bool on)
@@ -652,6 +593,7 @@ namespace DeskZen.Desktop
             }
             shell.BeginInvokeSafe(delegate
             {
+                if (disposed) return;
                 debounce.Stop();
                 debounce.Start();
             });

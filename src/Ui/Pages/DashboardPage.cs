@@ -84,7 +84,7 @@ namespace DeskZen.Ui
             }
             DrawStat(g, 0, Glyph.Folder, Theme.Accent, "桌面文件", total);
             DrawStat(g, 1, Glyph.Clock, Theme.Green, "今日新增", today);
-            DrawStat(g, 2, Glyph.Grid, Palette.Accent("violet", Theme.Dark), "桌面分区", App.Config.Fences.Count);
+            DrawStat(g, 2, Glyph.Grid, Palette.Accent("violet", Theme.Dark), "桌面分区", App.Fences == null ? App.Config.Fences.Count : App.Fences.Fences.Count);
             DrawStat(g, 3, Glyph.History, Theme.Amber, "整理记录", App.Journal.Entries.Count);
         }
 

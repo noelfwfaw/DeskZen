@@ -228,9 +228,16 @@ namespace DeskZen.Ui
             }
         }
 
+        public void RefreshFences()
+        {
+            if (currentKey == "fences") pages[currentKey].OnActivated();
+            if (currentKey == "dashboard") pages[currentKey].Invalidate();
+        }
+
         protected override void OnVisibleChanged(EventArgs e)
         {
             base.OnVisibleChanged(e);
+            if (Visible) RefreshFences();
             if (Visible && App.StartupMs > 0 && currentKey == "dashboard")
                 pages[currentKey].OnActivated();
         }

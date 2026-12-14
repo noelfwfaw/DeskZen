@@ -21,16 +21,7 @@ namespace DeskZen.Desktop
     /// <summary>桌面分区窗口：Fences 风格的半透明容器，直接活在桌面上。</summary>
     internal class FenceForm : Form
     {
-        private const int WM_NCHITTEST = 0x0084;
-        private const int HTLEFT = 10;
-        private const int HTRIGHT = 11;
-        private const int HTTOP = 12;
-        private const int HTTOPLEFT = 13;
-        private const int HTTOPRIGHT = 14;
-        private const int HTBOTTOM = 15;
-        private const int HTBOTTOMLEFT = 16;
-        private const int HTBOTTOMRIGHT = 17;
-
+        private readonly Timer resizeTimer = new Timer { Interval = 15 };
         private readonly FenceInfo info;
         private readonly FenceManager manager;
         private readonly List<FenceItem> items = new List<FenceItem>();
@@ -57,6 +48,7 @@ namespace DeskZen.Desktop
         {
             this.info = info;
             this.manager = manager;
+            resizeTimer.Tick += delegate { ResizeFromCursor(); };
 
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
@@ -68,14 +60,10 @@ namespace DeskZen.Desktop
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             AllowDrop = true;
             MinimumSize = new Size(Theme.S(220), Theme.S(44));
-            Bounds = new Rectangle(info.X, info.Y, info.Width, info.Height);
+            Bounds = info.Bounds;
 
             LayoutHere();
             RefreshItems();
-            if (info.Collapsed)
-            {
-                Height = Theme.S(44);
-            }
         }
 
         public FenceInfo Info
@@ -118,25 +106,35 @@ namespace DeskZen.Desktop
             BackColor = tone;
             Opacity = Math.Max(0.6, Math.Min(1.0, App.Config.FenceOpacity / 100.0));
             radiusPx = Theme.S(App.Config.FenceRadius);
-            if (IsHandleCreated)
+            if (IsHandleCreated && !Interacting)
             {
                 Glass.Apply(Handle, App.Config.FenceBlur, tone);
             }
             Invalidate();
         }
 
+        public int ItemCount { get { return items.Count; } }
+
         public void RefreshItems()
         {
-            List<FenceItem> loaded = manager.LoadItems(info);
-            foreach (FenceItem old in items)
-            {
-                if (old.Icon != null)
-                {
-                    old.Icon.Dispose();
-                }
-            }
+            Dictionary<string, FenceItem> previous = new Dictionary<string, FenceItem>();
+            foreach (FenceItem item in items) previous[item.Path] = item;
             items.Clear();
-            items.AddRange(loaded);
+            foreach (string path in info.Auto ? info.AutoPaths : info.Paths)
+            {
+                if (!info.Auto && !File.Exists(path) && !Directory.Exists(path)) continue;
+                FenceItem item;
+                if (previous.TryGetValue(path, out item)) previous.Remove(path);
+                else item = FenceManager.CreateItem(path);
+                items.Add(item);
+            }
+            foreach (FenceItem old in previous.Values)
+                if (old.Icon != null) old.Icon.Dispose();
+            items.Sort(delegate(FenceItem a, FenceItem b)
+            {
+                if (a.IsFolder != b.IsFolder) return a.IsFolder ? -1 : 1;
+                return string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
+            });
             hover = -1;
             scroll = Math.Max(0, Math.Min(scroll, MaxScroll));
             Invalidate();
@@ -215,21 +213,19 @@ namespace DeskZen.Desktop
 
         private int HitItem(Point point)
         {
-            for (int i = 0; i < items.Count; i++)
-            {
-                if (ItemRect(i).Contains(point))
-                {
-                    return i;
-                }
-            }
-            return -1;
+            if (info.Collapsed || !contentRect.Contains(point)) return -1;
+            int gap = Theme.S(2);
+            int column = (point.X - contentRect.X) / ((contentRect.Width + gap) / Columns);
+            int row = (point.Y - contentRect.Y + scroll) / (ItemHeight + gap);
+            int index = row * Columns + column;
+            return column < Columns && index < items.Count && ItemRect(index).Contains(point) ? index : -1;
         }
 
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
             LayoutHere();
-            Invalidate();
+            if (!info.Collapsed) scroll = Math.Min(scroll, MaxScroll);
             if (WindowState == FormWindowState.Minimized)
             {
                 try
@@ -242,12 +238,18 @@ namespace DeskZen.Desktop
             }
         }
 
-        internal static void DrawHeader(Graphics g, Rectangle area, string name, int count, bool auto, bool collapsed)
+        internal static string FenceGlyph(FenceInfo fence)
+        {
+            if (!fence.Auto || fence.Category == "文件夹") return Glyph.Folder;
+            return fence.Category == null ? Glyph.Grid : FileKind.Glyph(fence.Category);
+        }
+
+        internal static void DrawHeader(Graphics g, Rectangle area, string name, int count, string glyph, bool collapsed)
         {
             Color ink = Color.FromArgb(239, 243, 252);
             Color secondary = Color.FromArgb(182, 195, 217);
             Color accent = Palette.Accent(Theme.AccentKey, true);
-            Theme.Glyph(g, auto ? Glyph.Grid : Glyph.Folder, 11f, accent,
+            Theme.Glyph(g, glyph, 11f, accent,
                 new Rectangle(area.X + Theme.S(12), area.Y, Theme.S(20), area.Height));
             int x = area.X + Theme.S(39);
             int right = area.Right - Theme.S(72);
@@ -283,7 +285,7 @@ namespace DeskZen.Desktop
                 }
             }
 
-            DrawHeader(g, titleRect, info.Name, items.Count, info.Auto, info.Collapsed);
+            DrawHeader(g, titleRect, info.Name, items.Count, FenceGlyph(info), info.Collapsed);
             if (!info.Collapsed)
             {
                 using (Pen pen = new Pen(Color.FromArgb(32, Color.White)))
@@ -309,13 +311,13 @@ namespace DeskZen.Desktop
             try
             {
                 g.SetClip(clip);
-                for (int i = 0; i < items.Count; i++)
+                int stride = ItemHeight + Theme.S(2);
+                int first = scroll / stride * Columns;
+                int end = Math.Min(items.Count, (scroll + clip.Height + stride - 1) / stride * Columns);
+                Font labelFont = Theme.F(8.5f);
+                for (int i = first; i < end; i++)
                 {
                     Rectangle rect = ItemRect(i);
-                    if (rect.Bottom < clip.Top || rect.Top > clip.Bottom)
-                    {
-                        continue;
-                    }
                     if (i == hover)
                     {
                         Theme.FillRound(g, new Rectangle(rect.X + Theme.S(2), rect.Y + Theme.S(4), rect.Width - Theme.S(4), rect.Height - Theme.S(6)), Theme.S(8), Theme.Tint(Palette.Accent(Theme.AccentKey, true), 42));
@@ -325,8 +327,7 @@ namespace DeskZen.Desktop
                     Rectangle iconRect = new Rectangle(rect.X + (rect.Width - iconSize) / 2, rect.Y + Theme.S(8), iconSize, iconSize);
                     if (item.Icon != null)
                     {
-                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                        g.DrawImage(item.Icon, iconRect);
+                        g.DrawImageUnscaled(item.Icon, iconRect.Location);
                     }
                     else
                     {
@@ -334,8 +335,8 @@ namespace DeskZen.Desktop
                         Theme.Glyph(g, item.IsFolder ? Glyph.Folder : Glyph.Document, 11f, Color.FromArgb(180, 190, 206), iconRect);
                     }
                     Rectangle labelRect = new Rectangle(rect.X + Theme.S(3), rect.Y + Theme.S(44), rect.Width - Theme.S(6), Theme.S(32));
-                    TextRenderer.DrawText(g, item.Name, Theme.F(8.5f), labelRect, Color.FromArgb(228, 233, 242),
-                        TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                    TextRenderer.DrawText(g, item.Name, labelFont, labelRect, Color.FromArgb(228, 233, 242),
+                        TextFormatFlags.PreserveGraphicsClipping | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
                 }
             }
             finally
@@ -379,11 +380,8 @@ namespace DeskZen.Desktop
 
             info.X = x;
             info.Y = y;
-            if (!info.Collapsed)
-            {
-                info.Width = Width;
-                info.Height = Height;
-            }
+            info.Width = Width;
+            if (!info.Collapsed) info.Height = Height;
             manager.Save();
         }
 
@@ -434,41 +432,47 @@ namespace DeskZen.Desktop
             }
         }
 
+        public bool Interacting
+        {
+            get { return moving || resizeMode != 0; }
+        }
+
+        private void BeginDrag()
+        {
+            Capture = true;
+            hover = -1;
+            // 分层窗口每次改尺寸都会等待合成，拖动期间改用普通窗口。
+            if (App.Config.FenceBlur) Glass.Apply(Handle, false, BackColor);
+            Opacity = 1;
+            if (resizeMode != 0) resizeTimer.Start();
+        }
+
         private void ResizeFromCursor()
         {
             Point cursor = Cursor.Position;
-            int dx = cursor.X - pressPoint.X;
-            int dy = cursor.Y - pressPoint.Y;
-            Rectangle rect = pressBounds;
+            Rectangle rect = ResizeBounds(pressBounds, resizeMode, cursor.X - pressPoint.X, cursor.Y - pressPoint.Y);
+            if (Bounds != rect) Bounds = rect;
+        }
+
+        internal static Rectangle ResizeBounds(Rectangle rect, int zone, int dx, int dy)
+        {
             int minWidth = Theme.S(220);
-            int minHeight = info.Collapsed ? Theme.S(44) : Theme.S(120);
-            if ((resizeMode & 1) != 0)
+            int minHeight = Theme.S(120);
+            if ((zone & 1) != 0)
             {
-                int width = rect.Width - dx;
-                if (width >= minWidth)
-                {
-                    rect.X = pressBounds.X + dx;
-                    rect.Width = width;
-                }
+                dx = Math.Min(dx, rect.Width - minWidth);
+                rect.X += dx;
+                rect.Width -= dx;
             }
-            if ((resizeMode & 2) != 0)
+            if ((zone & 2) != 0) rect.Width = Math.Max(minWidth, rect.Width + dx);
+            if ((zone & 4) != 0)
             {
-                rect.Width = Math.Max(minWidth, pressBounds.Width + dx);
+                dy = Math.Min(dy, rect.Height - minHeight);
+                rect.Y += dy;
+                rect.Height -= dy;
             }
-            if ((resizeMode & 4) != 0)
-            {
-                int height = rect.Height - dy;
-                if (height >= minHeight)
-                {
-                    rect.Y = pressBounds.Y + dy;
-                    rect.Height = height;
-                }
-            }
-            if ((resizeMode & 8) != 0)
-            {
-                rect.Height = Math.Max(minHeight, pressBounds.Height + dy);
-            }
-            Bounds = rect;
+            if ((zone & 8) != 0) rect.Height = Math.Max(minHeight, rect.Height + dy);
+            return rect;
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -481,6 +485,7 @@ namespace DeskZen.Desktop
                     resizeMode = zone;
                     pressPoint = Cursor.Position;
                     pressBounds = Bounds;
+                    BeginDrag();
                     return;
                 }
                 if (collapseRect.Contains(e.Location))
@@ -531,11 +536,7 @@ namespace DeskZen.Desktop
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            if (resizeMode != 0)
-            {
-                ResizeFromCursor();
-                return;
-            }
+            if (resizeMode != 0) return;
             if (moving)
             {
                 Point cursor = Cursor.Position;
@@ -549,6 +550,7 @@ namespace DeskZen.Desktop
                 {
                     titlePressed = false;
                     moving = true;
+                    BeginDrag();
                     Location = new Point(pressLocation.X + cursor.X - pressPoint.X, pressLocation.Y + cursor.Y - pressPoint.Y);
                 }
                 return;
@@ -567,7 +569,6 @@ namespace DeskZen.Desktop
                 catch
                 {
                 }
-                manager.RefreshAll();
                 return;
             }
 
@@ -599,20 +600,35 @@ namespace DeskZen.Desktop
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
-            bool changed = resizeMode != 0 || moving;
-            resizeMode = 0;
-            moving = false;
-            titlePressed = false;
-            dragPath = null;
-            if (changed)
+            if (e.Button == MouseButtons.Left)
             {
-                SnapToScreen();
+                if (resizeMode != 0) ResizeFromCursor();
+                EndDrag();
             }
             base.OnMouseUp(e);
         }
 
+        protected override void OnMouseCaptureChanged(EventArgs e)
+        {
+            base.OnMouseCaptureChanged(e);
+            if (!Capture && !Disposing && !IsDisposed) EndDrag();
+        }
+
+        private void EndDrag()
+        {
+            titlePressed = false;
+            dragPath = null;
+            if (!Interacting) return;
+            resizeTimer.Stop();
+            resizeMode = 0;
+            moving = false;
+            SnapToScreen();
+            ApplyAppearance();
+        }
+
         protected override void OnMouseLeave(EventArgs e)
         {
+            if (Interacting) return;
             hover = -1;
             Cursor = Cursors.Default;
             Invalidate();
@@ -715,6 +731,7 @@ namespace DeskZen.Desktop
             }));
             menuItems.Add(DzMenu.Item(info.Collapsed ? "展开分区" : "折叠分区", delegate { ToggleCollapse(); }));
             menuItems.Add(DzMenu.Item("隐藏此分区", delegate { manager.SetVisible(info, false); }));
+            menuItems.Add(DzMenu.Item("一键排版", delegate { manager.ArrangeFences(); }));
             menuItems.Add(new ToolStripSeparator());
             menuItems.Add(DzMenu.Item(manager.DesktopIconsHidden ? "显示系统桌面图标" : "隐藏系统桌面图标",
                 delegate { manager.SetDesktopIconsHidden(!manager.DesktopIconsHidden); }));
@@ -785,6 +802,7 @@ namespace DeskZen.Desktop
         {
             if (disposing)
             {
+                resizeTimer.Dispose();
                 foreach (FenceItem item in items)
                 {
                     if (item.Icon != null)

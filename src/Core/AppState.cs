@@ -37,6 +37,8 @@ namespace DeskZen
         [DataMember] public bool FirstRun = true;
 
         [DataMember] public List<FenceInfo> Fences = new List<FenceInfo>();
+        [DataMember] public bool GroupFencesByType;
+        [DataMember] public List<FenceInfo> CategoryFences = new List<FenceInfo>();
         [DataMember] public bool DesktopIconsHidden = false;
         [DataMember] public bool ShowControlCenterOnStart = false;
 
@@ -60,8 +62,15 @@ namespace DeskZen
         [DataMember] public int Height = 440;
         [DataMember] public bool Collapsed;
         [DataMember] public bool Auto;
+        [DataMember(EmitDefaultValue = false)] public string Category;
         [DataMember] public bool Visible = true;
         [DataMember] public List<string> Paths = new List<string>();
+        [IgnoreDataMember] public List<string> AutoPaths;
+
+        public Rectangle Bounds
+        {
+            get { return new Rectangle(X, Y, Width, Collapsed ? Ui.Theme.S(44) : Height); }
+        }
     }
 
     [DataContract]
@@ -126,7 +135,7 @@ namespace DeskZen
     {
         public const string Name = "DeskZen";
         public const string DisplayName = "DeskZen 桌面管家";
-        public const string Version = "1.1.0";
+        public const string Version = "1.2.0";
 
         public static string DataDir;
         public static string ConfigFile;
@@ -235,8 +244,9 @@ namespace DeskZen
             if (Config.DuplicateRoots == null) Config.DuplicateRoots = new List<DuplicateRoot>();
             if (Config.WallpaperCurrent == null) Config.WallpaperCurrent = "";
             if (Config.Fences == null) Config.Fences = new List<FenceInfo>();
+            if (Config.CategoryFences == null) Config.CategoryFences = new List<FenceInfo>();
 
-            if (Config.Fences.Count == 0)
+            if (!Config.Fences.Exists(delegate(FenceInfo item) { return item.Auto; }))
             {
                 Rectangle area = Screen.PrimaryScreen.WorkingArea;
                 FenceInfo fence = new FenceInfo();
@@ -261,19 +271,6 @@ namespace DeskZen
                 }
                 if (fence.Width < 200) fence.Width = 320;
                 if (fence.Height < 120) fence.Height = 360;
-                bool hasAuto = false;
-                foreach (FenceInfo other in Config.Fences)
-                {
-                    if (other.Auto)
-                    {
-                        hasAuto = true;
-                        break;
-                    }
-                }
-                if (!hasAuto)
-                {
-                    fence.Auto = true;
-                }
             }
 
             if (Config.QuickFolders.Count == 0)

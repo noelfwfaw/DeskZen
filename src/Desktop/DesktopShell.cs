@@ -11,7 +11,7 @@ namespace DeskZen.Desktop
     internal class DesktopShell : ApplicationContext
     {
         private readonly FenceManager manager;
-        private readonly Form dispatcher;
+        private readonly Control dispatcher;
         private readonly EventWaitHandle activateEvent;
         private readonly EventWaitHandle quitEvent;
         private readonly Thread listener;
@@ -19,6 +19,7 @@ namespace DeskZen.Desktop
 
         private NotifyIcon tray;
         private ToolStripMenuItem itemToggle;
+        private ToolStripMenuItem itemGrouping;
         private ToolStripMenuItem itemIcons;
         private ToolStripMenuItem itemStartup;
         private MainForm center;
@@ -38,6 +39,9 @@ namespace DeskZen.Desktop
                 App.Save();
             }
 
+            // 文件监视器在工作线程触发，必须先在主线程创建消息句柄。
+            dispatcher = new Control();
+            dispatcher.CreateControl();
             manager = new FenceManager(this);
             App.Fences = manager;
             App.StartupMs = Math.Max(1, Environment.TickCount - App.SessionStartTicks);
@@ -50,14 +54,6 @@ namespace DeskZen.Desktop
                 App.TrimMemory();
             };
             startupTrimTimer.Start();
-
-            dispatcher = new Form();
-            dispatcher.ShowInTaskbar = false;
-            dispatcher.FormBorderStyle = FormBorderStyle.None;
-            dispatcher.StartPosition = FormStartPosition.Manual;
-            dispatcher.Size = new Size(1, 1);
-            dispatcher.Location = new Point(-32000, -32000);
-            dispatcher.CreateControl();
 
             activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, "DeskZen.Activate");
             quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, "DeskZen.Quit");
@@ -117,14 +113,7 @@ namespace DeskZen.Desktop
         {
             try
             {
-                if (dispatcher != null && dispatcher.IsHandleCreated)
-                {
-                    dispatcher.BeginInvoke(action);
-                }
-                else
-                {
-                    action();
-                }
+                if (!exiting && dispatcher.IsHandleCreated) dispatcher.BeginInvoke(action);
             }
             catch
             {
@@ -191,11 +180,8 @@ namespace DeskZen.Desktop
             {
                 manager.SetDesktopIconsHidden(!manager.DesktopIconsHidden);
             });
-            ToolStripMenuItem itemNew = new ToolStripMenuItem("新建分区", null, delegate
-            {
-                manager.CreateFence();
-                ShowCenterIfNeeded();
-            });
+            ToolStripMenuItem itemNew = new ToolStripMenuItem("新建分区", null, delegate { manager.CreateFence(); });
+            itemGrouping = new ToolStripMenuItem("", null, delegate { manager.SetGrouping(!App.Config.GroupFencesByType); });
             ToolStripMenuItem itemCenter = new ToolStripMenuItem("打开控制中心", null, delegate { ShowCenter(); });
             itemStartup = new ToolStripMenuItem("开机自动启动", null, delegate
             {
@@ -215,6 +201,8 @@ namespace DeskZen.Desktop
             menu.Items.Add(itemIcons);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(itemNew);
+            menu.Items.Add(itemGrouping);
+            menu.Items.Add("一键排版", null, delegate { manager.ArrangeFences(); });
             menu.Items.Add(itemCenter);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(itemStartup);
@@ -226,14 +214,6 @@ namespace DeskZen.Desktop
             UpdateTrayState();
         }
 
-        private void ShowCenterIfNeeded()
-        {
-            if (center != null && center.Visible)
-            {
-                return;
-            }
-        }
-
         public void UpdateTrayState()
         {
             if (tray == null || itemToggle == null)
@@ -241,11 +221,13 @@ namespace DeskZen.Desktop
                 return;
             }
             itemToggle.Text = manager.AllHidden ? "显示所有分区" : "隐藏所有分区";
+            itemGrouping.Text = App.Config.GroupFencesByType ? "关闭按类型分区" : "按类型自动分区";
+            if (center != null && !center.IsDisposed) center.RefreshFences();
             itemIcons.Checked = manager.DesktopIconsHidden;
             itemStartup.Checked = App.Config.AutoStart;
             try
             {
-                tray.Text = App.DisplayName + " · " + App.Config.Fences.Count + " 个分区";
+                tray.Text = App.DisplayName + " · " + manager.Fences.Count + " 个分区";
             }
             catch
             {

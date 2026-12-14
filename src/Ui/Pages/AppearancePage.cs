@@ -333,7 +333,7 @@ namespace DeskZen.Ui
                 Theme.FillRound(g, panel, radius, fill);
                 Theme.StrokeRound(g, panel, radius, Theme.Mix(fill, Color.White, 0.18f));
 
-                Desktop.FenceForm.DrawHeader(g, new Rectangle(panel.X, panel.Y, panel.Width, Theme.S(44)), "桌面文件", 4, true, false);
+                Desktop.FenceForm.DrawHeader(g, new Rectangle(panel.X, panel.Y, panel.Width, Theme.S(44)), "桌面文件", 4, Glyph.Grid, false);
                 string[] icons = { Glyph.Folder, Glyph.Picture, Glyph.Document, Glyph.Music };
                 string[] names = { "工作", "照片", "笔记", "音乐" };
                 int step = panel.Width / icons.Length;

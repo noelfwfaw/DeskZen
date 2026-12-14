@@ -4,7 +4,7 @@
 
 **[下载 DeskZen.exe](https://github.com/noelfwfaw/DeskZen/releases/latest/download/DeskZen.exe)**　·　[版本说明](https://github.com/noelfwfaw/DeskZen/releases/latest)　·　[从源码构建](#从源码构建)
 
-Windows 10 / 11 · .NET Framework 4.8 · 原生 WinForms · 单文件约 186 KB · 免安装，无第三方依赖
+Windows 10 / 11 · .NET Framework 4.8 · 原生 WinForms · 单文件约 193 KB · 免安装，无第三方依赖
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark-dashboard.png">
@@ -22,10 +22,18 @@ Windows 10 / 11 · .NET Framework 4.8 · 原生 WinForms · 单文件约 186 KB 
       <b>把常用文件留在手边</b>
       <p>右键托盘图标新建分区。拖动标题栏调整位置，拖动边缘调整大小，双击标题栏折叠或展开。</p>
       <p>双击桌面空白处可隐藏或显示所有分区，系统图标保持原状。按 <kbd>Win</kbd> + <kbd>D</kbd> 返回桌面后，分区会自动贴回桌面。</p>
-      <p>在「外观」中选择分区色调、圆角和毛玻璃效果，或将不透明度调到 60% 至 100%。</p>
+      <p>在「外观」中调整色调、圆角、毛玻璃和透明度。拖动时暂时使用不透明背景，松手后恢复。</p>
     </td>
   </tr>
 </table>
+
+### 自动分区与一键排版
+
+在「控制中心 → 桌面分区」开启 **按文件类型自动分区**，也可以右键托盘图标开启。新文件会自动进入图片、文档、快捷方式等分区。手动归组的项目优先保留，文件路径不变。关闭分类后，未手动归组的项目重新汇总到「桌面文件」。
+
+点击 **一键排版**，或右键分区标题选择同名菜单，即可按显示器分别排列可见分区。排版会统一大小和间距，保留折叠状态，跳过隐藏分区。
+
+[![自动分类、手动分区与一键排版](assets/screenshots/fence-page.png)](assets/screenshots/fence-page.png)
 
 ## 整理与个性化
 
@@ -60,7 +68,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Run
 
 ## 核心逻辑自检
 
-`tests/CoreTest.cs` 覆盖归类、撤销、去重、搜索、壁纸枚举等核心逻辑，不触碰真实桌面：
+`tests/CoreTest.cs` 覆盖自动分区、排版、缩放、归类、撤销、去重、搜索与壁纸枚举，使用临时目录运行。
 
 ```powershell
 $root = "."
@@ -75,7 +83,7 @@ $src  = Get-ChildItem "$root\src" -Recurse -Filter *.cs |
     "$root\tests\CoreTest.cs" @src
 
 & "$root\bin\CoreTest.exe"
-# 结果：17 通过 / 0 失败
+# 结果：30 通过 / 0 失败
 ```
 
 ## 界面自检

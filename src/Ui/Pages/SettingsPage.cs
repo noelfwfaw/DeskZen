@@ -152,6 +152,7 @@ namespace DeskZen.Ui
             App.Journal.Clear();
             App.Config = new AppConfig();
             App.Normalize();
+            if (App.Fences != null) App.Fences.RefreshAll();
             App.Config.FirstRun = false;
             App.Save();
             App.Wallpaper.RefreshImages();
